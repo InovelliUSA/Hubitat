@@ -173,6 +173,46 @@
 		"releaseNotes": ""
    	},
 	{
+		"id" : "a7c3e1d4-6b20-4f8a-9c15-2d8e4b0f71a3",
+		"name": "Inovelli Fan Switch Red Series VZW35-SN",
+		"namespace": "InovelliUSA",
+		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-red-series-vzw35-sn.src/inovelli-fan-red-series-vzw35-sn.groovy",
+		"required": false,
+		"oauth": false,
+		"version": "26.12.1",
+		"releaseNotes": "Initial driver. Z-Wave stack from VZW31-SN with VZM35-SN fan parameters and FanControl."
+	},
+	{
+		"id" : "b8d4f2e5-7c31-4a9b-8d26-3e9f5c1a82b4",
+		"name": "Inovelli Fan + Light Red Series VZW36-SN",
+		"namespace": "InovelliUSA",
+		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-red-series-vzw36-sn.src/inovelli-fan-light-red-series-vzw36-sn.groovy",
+		"required": false,
+		"oauth": false,
+		"version": "26.12.1",
+		"releaseNotes": "Initial canopy driver. Install the light and fan child drivers as well."
+	},
+	{
+		"id" : "c9e5a3f6-8d42-4b0c-9e37-4f0a6d2b93c5",
+		"name": "Inovelli VZW36 Red Series Canopy Light",
+		"namespace": "InovelliUSA",
+		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-red-series-vzw36-sn.src/inovelli-fan-light-red-series-vzw36-light.groovy",
+		"required": false,
+		"oauth": false,
+		"version": "26.12.1",
+		"releaseNotes": ""
+	},
+	{
+		"id" : "d0f6b4a7-9e53-4c1d-0f48-5a1b7e3c04d6",
+		"name": "Inovelli VZW36 Red Series Canopy Fan",
+		"namespace": "InovelliUSA",
+		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-red-series-vzw36-sn.src/inovelli-fan-light-red-series-vzw36-fan.groovy",
+		"required": false,
+		"oauth": false,
+		"version": "26.12.1",
+		"releaseNotes": ""
+	},
+	{
 		"id" : "ef21198b-1b1a-48b7-99cf-b3c91406de00",
 		"name": "Inovelli mmWave Dimmer Blue Series VZM32-SN",
 		"namespace": "InovelliUSA",
