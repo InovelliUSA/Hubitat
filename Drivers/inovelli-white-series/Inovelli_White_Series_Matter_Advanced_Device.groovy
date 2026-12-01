@@ -44,6 +44,7 @@ metadata {
     fingerprint endpointId:"01", inClusters:"0003,0004,0005,0006,0008,001D,0040,0050,122FFC31", outClusters:"", model:"VTM31-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040,0041,122FFC31", outClusters:"", model:"VTM31-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040", outClusters:"", model:"VTM32-SN", manufacturer:"Inovelli", controllerType:"MAT"
+    fingerprint endpointId:"01", inClusters:"0040,001D,0004,0003,0006,0008", outClusters:"", model:"VTM32-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040,0050,0202,122FFC31", outClusters:"", model:"VTM35-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0040,001D,0003,0004,0006,0008,0062,0202", outClusters:"", model:"VTM35-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0005,0006,0008,001D,0040,0050,122FFC31", outClusters:"", model:"VTM36",    manufacturer:"Inovelli", controllerType:"MAT"
