@@ -179,7 +179,7 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-red-series-vzw35-sn.src/inovelli-fan-red-series-vzw35-sn.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.1",
+		"version": "26.12.2",
 		"releaseNotes": "Initial driver. Z-Wave stack from VZW31-SN with VZM35-SN fan parameters and FanControl."
 	},
 	{
@@ -189,7 +189,7 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-canopy-module-red-series-vzw36.src/VZW36_Zwave_Canopy_Main.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.1",
+		"version": "26.12.2",
 		"releaseNotes": "Initial canopy driver. Install the light and fan child drivers as well."
 	},
 	{
@@ -199,7 +199,7 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-canopy-module-red-series-vzw36.src/VZW36_Zwave_Canopy_Light.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.1",
+		"version": "26.12.2",
 		"releaseNotes": ""
 	},
 	{
@@ -209,7 +209,7 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-canopy-module-red-series-vzw36.src/VZW36_Zwave_Canopy_Fan.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.1",
+		"version": "26.12.2",
 		"releaseNotes": ""
 	},
 	{
