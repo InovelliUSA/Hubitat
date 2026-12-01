@@ -1,7 +1,7 @@
 def getDriverDate() { return "2026-12-01" }
 
 metadata {
-    definition (name: "Inovelli VZW36 Red Series Canopy Light", namespace: "InovelliUSA", author: "E.Maycock", importUrl: "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-red-series-vzw36-sn.src/inovelli-fan-light-red-series-vzw36-light.groovy") {
+    definition (name: "Inovelli VZW36 Z-Wave Canopy Light", namespace: "InovelliUSA", author: "E.Maycock", importUrl: "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-canopy-module-red-series-vzw36.src/VZW36_Zwave_Canopy_Light.groovy") {
         capability "Actuator"
         capability "Switch"
         capability "SwitchLevel"

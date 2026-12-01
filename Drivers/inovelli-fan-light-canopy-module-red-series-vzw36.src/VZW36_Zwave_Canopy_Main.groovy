@@ -1,7 +1,7 @@
 def getDriverDate() { return "2026-12-01" }	// **** DATE OF THE DEVICE DRIVER
 //  ^^^^^^^^^^  UPDATE THIS DATE IF YOU MAKE ANY CHANGES  ^^^^^^^^^^
 /**
-* Inovelli VZW36-SN Red Series Z-Wave Fan + Light Canopy
+* Inovelli VZW36 Red Series Z-Wave Fan + Light Canopy
 *
 * Author: Eric Maycock (erocm123)
 * Contributor: Mark Amber (marka75160)
@@ -18,7 +18,7 @@ def getDriverDate() { return "2026-12-01" }	// **** DATE OF THE DEVICE DRIVER
 * on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License
 * for the specific language governing permissions and limitations under the License.
 *
-* 2026-12-01(EM) Initial VZW36-SN canopy driver. Z-Wave stack from VZW31-SN. Light (endpoint 1) and fan (endpoint 2) are child devices, matching the VZM36 split. Fan speeds follow VZM35-SN.
+* 2026-12-01(EM) Initial VZW36 canopy driver. Z-Wave stack from VZW31-SN. Light (endpoint 1) and fan (endpoint 2) are child devices, matching the VZM36 split. Fan speeds follow VZM35-SN.
 **/
 
 import groovy.json.JsonSlurper
@@ -32,7 +32,7 @@ import hubitat.helper.HexUtils
 import java.security.MessageDigest
 
 metadata {
-    definition (name: "Inovelli Fan + Light Red Series VZW36-SN", namespace: "InovelliUSA", author: "E.Maycock", importUrl:  "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-red-series-vzw36-sn.src/inovelli-fan-light-red-series-vzw36-sn.groovy")
+    definition (name: "Inovelli VZW36 Z-Wave Canopy", namespace: "InovelliUSA", author: "E.Maycock", importUrl: "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-canopy-module-red-series-vzw36.src/VZW36_Zwave_Canopy_Main.groovy")
 	{
 		capability "Actuator"	//device can "do" something (has commands)
         capability "Sensor"		//device can "report" something (has attributes)
@@ -451,7 +451,7 @@ def initialize() {    //CALLED DURING HUB BOOTUP IF "INITIALIZE" CAPABILITY IS D
     state.lastCommandSent = "initialize()"
     state.lastCommandTime = nowFormatted()
     state.driverDate = getDriverDate()
-	state.model = "VZW36-SN"
+	state.model = "VZW36"
     createChildDevices()
     sendEvent(name:"supportedFanSpeeds", value: groovy.json.JsonOutput.toJson(["off","low","medium-low","medium","medium-high","high"]))
     device.removeSetting("parameter23level")
@@ -471,7 +471,7 @@ def installed() {    //THIS IS CALLED WHEN A DEVICE IS INSTALLED
     state.lastCommandSent =        "installed()"
     state.lastCommandTime = nowFormatted()
     state.driverDate = getDriverDate()
-	state.model = "VZW36-SN"
+	state.model = "VZW36"
     createChildDevices()
     sendEvent(name:"supportedFanSpeeds", value: groovy.json.JsonOutput.toJson(["off","low","medium-low","medium","medium-high","high"]))
     log.info "${device.displayName} Driver Date $state.driverDate"
@@ -1512,10 +1512,10 @@ void createChildDevices() {
     def lightId = "${device.deviceNetworkId}-ep001"
     def fanId = "${device.deviceNetworkId}-ep002"
     if (!getChildDevice(lightId)) {
-        addChildDevice("InovelliUSA", "Inovelli VZW36 Red Series Canopy Light", lightId, [isComponent: true, name: "Light", label: "${device.displayName} Light"])
+        addChildDevice("InovelliUSA", "Inovelli VZW36 Z-Wave Canopy Light", lightId, [isComponent: true, name: "Light", label: "${device.displayName} Light"])
     }
     if (!getChildDevice(fanId)) {
-        addChildDevice("InovelliUSA", "Inovelli VZW36 Red Series Canopy Fan", fanId, [isComponent: true, name: "Fan", label: "${device.displayName} Fan"])
+        addChildDevice("InovelliUSA", "Inovelli VZW36 Z-Wave Canopy Fan", fanId, [isComponent: true, name: "Fan", label: "${device.displayName} Fan"])
     }
 }
 
