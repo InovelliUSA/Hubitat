@@ -43,6 +43,7 @@ metadata {
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040,0041,0050,122FFC31", outClusters:"", model:"VTM30-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0005,0006,0008,001D,0040,0050,122FFC31", outClusters:"", model:"VTM31-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040,0041,122FFC31", outClusters:"", model:"VTM31-SN", manufacturer:"Inovelli", controllerType:"MAT"
+    fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040", outClusters:"", model:"VTM32-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040,0050,0202,122FFC31", outClusters:"", model:"VTM35-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0040,001D,0003,0004,0006,0008,0062,0202", outClusters:"", model:"VTM35-SN", manufacturer:"Inovelli", controllerType:"MAT"
     fingerprint endpointId:"01", inClusters:"0003,0004,0005,0006,0008,001D,0040,0050,122FFC31", outClusters:"", model:"VTM36",    manufacturer:"Inovelli", controllerType:"MAT"
@@ -238,6 +239,12 @@ void checkAndCreateChildDevices(){ // library marker matterTools.InovelliEndpoin
                if (!getChildDeviceListByEndpoint(ep:1)) addChildDevice("matterTools",  "Matter Generic Component Tapable Dimmer", "${device.deviceNetworkId}-ep0x0001" , [isComponent:false, name:null, label: "Load Control", endpointId:"0001"]) // library marker matterTools.InovelliEndpointAndChildDeviceTools, line 22
                if (!getChildDeviceListByEndpoint(ep:6)) addChildDevice("matterTools" , "Matter Generic Component RGBW",   "${device.deviceNetworkId}-ep0x0006" , [isComponent:false, name:null, label: "LED Notification Bar", endpointId:"0006"]) // library marker matterTools.InovelliEndpointAndChildDeviceTools, line 23
                 break; // library marker matterTools.InovelliEndpointAndChildDeviceTools, line 24
+            case "VTM32-SN": // Like VTM31-SN (dimmer + LED bar) plus mmWave presence (ep8, Occupancy 0x0406) and lux (ep9, Illuminance 0x0400)
+               if (!getChildDeviceListByEndpoint(ep:1)) addChildDevice("matterTools",  "Matter Generic Component Tapable Dimmer", "${device.deviceNetworkId}-ep0x0001" , [isComponent:false, name:null, label: "Load Control", endpointId:"0001"])
+               if (!getChildDeviceListByEndpoint(ep:6)) addChildDevice("matterTools" , "Matter Generic Component RGBW",   "${device.deviceNetworkId}-ep0x0006" , [isComponent:false, name:null, label: "LED Notification Bar", endpointId:"0006"])
+               if (!getChildDeviceListByEndpoint(ep:8)) addChildDevice("hubitat",  "Generic Component Motion Sensor", "${device.deviceNetworkId}-ep0x0008" , [isComponent:false, name:null, label: "Presence", endpointId:"0008"])
+               if (!getChildDeviceListByEndpoint(ep:9)) addChildDevice("hubitat" , "Generic Component Omni Sensor",   "${device.deviceNetworkId}-ep0x0009" , [isComponent:false, name:null, label: "Lux", endpointId:"0009"])
+                break;
             case "VTM35-SN": // library marker matterTools.InovelliEndpointAndChildDeviceTools, line 25
                if (!getChildDeviceListByEndpoint(ep:1)) addChildDevice("matterTools",  "Matter Generic Component Tapable Fan", "${device.deviceNetworkId}-ep0x0001" , [isComponent:false, name:null, label: "Fan Control", endpointId:"0001"]) // library marker matterTools.InovelliEndpointAndChildDeviceTools, line 26
                if (!getChildDeviceListByEndpoint(ep:6)) addChildDevice("matterTools" , "Matter Generic Component RGBW",   "${device.deviceNetworkId}-ep0x0006" , [isComponent:false, name:null, label: "LED Alert Strip", endpointId:"0006"]) // library marker matterTools.InovelliEndpointAndChildDeviceTools, line 27
@@ -1240,6 +1247,12 @@ dv = device value - usually the content of the event map's "value" field after p
         0x0002:[[attribute:"MaxMeasuredValue",  valueTransform: { it / 100 }, unit:"%" 	]], // library marker inovelliTools.createListOfMatterSendEventMaps, line 84
         0x0003:[[attribute:"Tolerance",         valueTransform: { it / 100 }, unit:"%"	]], // library marker inovelliTools.createListOfMatterSendEventMaps, line 85
     ], // library marker inovelliTools.createListOfMatterSendEventMaps, line 86
+    0x0400:[ // Illuminance Measurement
+        0x0000:[[attribute:"illuminance",  valueTransform: { it ? (Math.pow(10, (it - 1) / 10000) as Integer) : 0 }, unit:"lx" ]],
+    ],
+    0x0406:[ // Occupancy Sensing (mmWave presence). Occupancy bitmap bit0: 1 = occupied
+        0x0000:[[attribute:"motion",       valueTransform: { (it & 1) ? "active" : "inactive" } ]],
+    ],
 ] // library marker inovelliTools.createListOfMatterSendEventMaps, line 87
 
 
