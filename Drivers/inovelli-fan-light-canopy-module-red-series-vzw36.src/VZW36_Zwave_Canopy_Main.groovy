@@ -19,6 +19,7 @@ def getDriverDate() { return "2026-12-01" }	// **** DATE OF THE DEVICE DRIVER
 * for the specific language governing permissions and limitations under the License.
 *
 * 2026-12-01(EM) Initial VZW36 canopy driver. Z-Wave stack from VZW31-SN. Light (endpoint 1) and fan (endpoint 2) are child devices, matching the VZM36 split. Fan speeds follow VZM35-SN.
+* 2026-12-01(EM) Endpoint on/off/level use Switch Multilevel inside Multi Channel encapsulation, and the parent sends those frames. Reports on 0x26 are unwrapped onto the matching child.
 **/
 
 import groovy.json.JsonSlurper
@@ -274,7 +275,22 @@ def readOnlyParams() {
 }
 
 private getCommandClassVersions() {
-    [0x20: 1, 0x25: 1, 0x70: 1, 0x98: 1, 0x32: 3, 0x5B: 1]
+    [
+        0x20: 1,  // Basic
+        0x25: 1,  // Switch Binary
+        0x26: 4,  // Switch Multilevel (endpoint 1 light, endpoint 2 fan)
+        0x32: 3,  // Meter
+        0x5B: 1,  // Central Scene
+        0x60: 3,  // Multi Channel
+        0x70: 1,  // Configuration
+        0x72: 2,  // Manufacturer Specific
+        0x75: 2,  // Protection
+        0x85: 2,  // Association
+        0x86: 2,  // Version
+        0x87: 1,  // Indicator
+        0x8E: 2,  // Multi Channel Association
+        0x98: 1   // Security
+    ]
 }
 
 def getVersion() {
@@ -417,12 +433,14 @@ def convertPercentToByte(int value=0) {                  //convert a 0-100 range
     return value
 }
 
-def cycleSpeed() {    // FOR FAN ONLY
-    def cmds =[]
-    if (parameter158=="1" || parameter258=="1") cmds += toggle()    //if we are in on/off mode then do a toggle instead of cycle
-    else {
-        def currentLevel = device.currentValue("level")==null?0:device.currentValue("level").toInteger()
-        if (device.currentValue("switch")=="off") currentLevel = 0
+def cycleSpeed() {    // fan endpoint 2
+    def fan = getChildDevice("${device.deviceNetworkId}-ep002")
+    def cmds = []
+    if (parameter158=="1" || parameter258=="1") {
+        cmds = (fan?.currentValue("switch")=="off") ? on(2) : off(2)
+    } else {
+        def currentLevel = fan?.currentValue("level")==null?0:fan.currentValue("level").toInteger()
+        if (fan?.currentValue("switch")=="off") currentLevel = 0
 		boolean smartMode = device.currentValue("smartFan")=="Enabled"
         def newLevel = 0
 		def newSpeed =""
@@ -432,13 +450,13 @@ def cycleSpeed() {    // FOR FAN ONLY
 		else if (currentLevel<=60) {newLevel=smartMode?80:100; newSpeed=smartMode?"medium-high":"high"}
 		else if (currentLevel<=80) {newLevel=100;              newSpeed="high"}
         else                       {newLevel=0;                newSpeed="off"}
-        if (infoEnable) log.info "${device.displayName} cycleSpeed(${device.currentValue("speed")}->${newSpeed})"
-        state.lastCommandSent =                        "cycleSpeed(${device.currentValue("speed")}->${newSpeed})"
+        if (infoEnable) log.info "${device.displayName} cycleSpeed(${fan?.currentValue("speed")}->${newSpeed})"
+        state.lastCommandSent = "cycleSpeed(${fan?.currentValue("speed")}->${newSpeed})"
         state.lastCommandTime = nowFormatted()
-        cmds += setLevel(newLevel, null, 2)
+        cmds = setLevel(newLevel, null, 2)
         if (debugEnable) log.debug "${device.displayName} cycleSpeed $cmds"
     }
-    return cmds
+    sendZwave(cmds)
 }
 
 def getDefaultValue(paramNum=0) {
@@ -591,8 +609,13 @@ def off(ep=null) {
     state.lastCommandSent =                        "off(${ep ?: "root"})"
     state.lastCommandTime = nowFormatted()
     def cmds = []
-    cmds += encapCmd(zwave.basicV2.basicSet(value: 0x00), ep)
-    cmds += encapCmd(zwave.basicV2.basicGet(), ep)
+    if (ep) {
+        cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelSet(value: 0x00), ep)
+        cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelGet(), ep)
+    } else {
+        cmds += zwave.basicV2.basicSet(value: 0x00)
+        cmds += zwave.basicV2.basicGet()
+    }
     if (debugEnable) log.debug "${device.displayName} off $cmds"
     return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
@@ -602,8 +625,13 @@ def on(ep=null) {
     state.lastCommandSent =                        "on(${ep ?: "root"})"
     state.lastCommandTime = nowFormatted()
     def cmds = []
-    cmds += encapCmd(zwave.basicV2.basicSet(value: 0xFF), ep)
-    cmds += encapCmd(zwave.basicV2.basicGet(), ep)
+    if (ep) {
+        cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelSet(value: 0xFF), ep)
+        cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelGet(), ep)
+    } else {
+        cmds += zwave.basicV2.basicSet(value: 0xFF)
+        cmds += zwave.basicV2.basicGet()
+    }
     if (debugEnable) log.debug "${device.displayName} on $cmds"
     return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
@@ -611,7 +639,7 @@ def on(ep=null) {
 
 def parse(String description) {
     if (traceEnable) log.trace "${device.displayName} parse($description)"
-    hubitat.zwave.Command cmd = zwave.parse(description,[0x85:1,0x86:2,0x60:3])
+    hubitat.zwave.Command cmd = zwave.parse(description, getCommandClassVersions())
     if (cmd) {
         if (debugEnable) log.debug "Parsed ${description} to ${cmd}"
         zwaveEvent(cmd)
@@ -621,11 +649,14 @@ def parse(String description) {
 }
 
 def zwaveEvent(hubitat.zwave.commands.multichannelv3.MultiChannelCmdEncap cmd) {
+    if (debugEnable) log.debug "${device.displayName} MultiChannelCmdEncap from ep${cmd.sourceEndPoint}: ${cmd}"
     def encapsulatedCommand = cmd.encapsulatedCommand(getCommandClassVersions())
     if (encapsulatedCommand) {
         state.reportEndpoint = cmd.sourceEndPoint as Integer
         zwaveEvent(encapsulatedCommand)
         state.reportEndpoint = null
+    } else {
+        log.warn "${device.displayName} Could not unwrap MultiChannelCmdEncap from ep${cmd.sourceEndPoint}: ${cmd}"
     }
 }
 
@@ -1088,12 +1119,12 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
 			break
 		case "SecurityMessageEncapsulation":
 			if (infoEnable) log.info "${device.displayName} ${cmd}"
-			hubitat.zwave.Command encapsulatedCommand = cmd.encapsulatedCommand(CMD_CLASS_VERS)
+			hubitat.zwave.Command encapsulatedCommand = cmd.encapsulatedCommand(getCommandClassVersions())
 			if (encapsulatedCommand) zwaveEvent(encapsulatedCommand)
 			break
 		case "SupervisionGet":
 			if (infoEnable) log.info "${device.displayName} ${cmd}"
-			hubitat.zwave.Command encapCmd = cmd.encapsulatedCommand(commandClassVersions)
+			hubitat.zwave.Command encapCmd = cmd.encapsulatedCommand(getCommandClassVersions())
 			if (encapCmd) zwaveEvent(encapCmd)
 			sendHubCommand(new hubitat.device.HubAction(secureCmd(zwave.supervisionV1.supervisionReport(sessionID: cmd.sessionID, reserved: 0, moreStatusUpdates: false, status: 0xFF, duration: 0)), hubitat.device.Protocol.ZWAVE))
 			break
@@ -1232,14 +1263,15 @@ def setLevel(value, duration=null, ep=null) {
     if (infoEnable) log.info "${device.displayName} setLevel($value" + (duration==null?"":", ${duration}s") + (ep?", ep${ep}":"") + ")"
     state.lastCommandSent = "setLevel($value" + (duration==null?"":", ${duration}s") + (ep?", ep${ep}":"") + ")"
     state.lastCommandTime = nowFormatted()
+    def level = (value == null) ? 0 : Math.min(Math.max(value as Integer, 0), 99)
     def cmds = []
     if (duration == null || duration == "") {
-        cmds += encapCmd(zwave.switchMultilevelV4.switchMultilevelSet(value: value<100?value:99), ep)
+        cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelSet(value: level), ep)
     } else {
-        def dimmingDuration = duration<128?duration:128+Math.round(duration/60)
-        cmds += encapCmd(zwave.switchMultilevelV4.switchMultilevelSet(value: value<100?value:99, dimmingDuration: dimmingDuration), ep)
+        def dimmingDuration = (duration < 128 ? duration : 128 + Math.round(duration / 60)) as Integer
+        cmds += encapCmd(zwave.switchMultilevelV4.switchMultilevelSet(value: level, dimmingDuration: dimmingDuration), ep)
     }
-    cmds += encapCmd(zwave.switchMultilevelV4.switchMultilevelGet(), ep)
+    cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelGet(), ep)
     if (debugEnable) log.debug "${device.displayName} setLevel $cmds"
     return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
@@ -1317,27 +1349,28 @@ def getTemperature() {
     return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
 
-def startLevelChange(direction, duration=null) {
-    def newLevel = direction=="up"?100:device.currentValue("switch")=="off"?0:1
-    if (infoEnable) log.info "${device.displayName} startLevelChange(${direction}" + (duration==null?")":", ${duration}s)")
-    state.lastCommandSent =                        "startLevelChange(${direction}" + (duration==null?")":", ${duration}s)")
+def startLevelChange(direction, duration=null, ep=null) {
+    def where = (ep ? ", ep${ep}" : "")
+    if (infoEnable) log.info "${device.displayName} startLevelChange(${direction}" + (duration==null?")":", ${duration}s)") + where
+    state.lastCommandSent = "startLevelChange(${direction}" + (duration==null?")":", ${duration}s)") + where
     state.lastCommandTime = nowFormatted()
-    duration = duration<128?duration:128+Math.round(duration/60)
     Boolean upDownVal = direction == "down" ? true : false
+    def startLevel = (ep ? childForEndpoint(ep)?.currentValue("level") : device.currentValue("level")) ?: 0
+    def dimmingDuration = (duration == null || duration == "") ? 255 : ((duration < 128 ? duration : 128 + Math.round(duration / 60)) as Integer)
 	def cmds = []
-	cmds += zwave.switchMultilevelV4.switchMultilevelStartLevelChange(upDown: upDownVal, dimmingDuration: duration, ignoreStartLevel: true, startLevel: device.currentValue("level"))
-    cmds += zwave.switchMultilevelV4.switchMultilevelGet()
+    cmds += encapCmd(zwave.switchMultilevelV2.switchMultilevelStartLevelChange(upDown: upDownVal, dimmingDuration: dimmingDuration, ignoreStartLevel: true, startLevel: startLevel), ep)
+    cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelGet(), ep)
     if (debugEnable) log.debug "${device.displayName} startLevelChange $cmds"
 	return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
 
-def stopLevelChange() {
-    if (infoEnable) log.info "${device.displayName} stopLevelChange()" // at level " + device.currentValue("level")
-    state.lastCommandSent =                        "stopLevelChange()"
+def stopLevelChange(ep=null) {
+    if (infoEnable) log.info "${device.displayName} stopLevelChange()" + (ep?" ep${ep}":"")
+    state.lastCommandSent = "stopLevelChange()" + (ep?" ep${ep}":"")
     state.lastCommandTime = nowFormatted()
 	def cmds = []
-	cmds += zwave.switchMultilevelV4.switchMultilevelStopLevelChange()
-    cmds += zwave.switchMultilevelV4.switchMultilevelGet()
+	cmds += encapCmd(zwave.switchMultilevelV2.switchMultilevelStopLevelChange(), ep)
+    cmds += encapCmd(zwave.switchMultilevelV1.switchMultilevelGet(), ep)
     if (debugEnable) log.debug "${device.displayName} stopLevelChange $cmds"
     return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
@@ -1519,19 +1552,21 @@ void createChildDevices() {
     }
 }
 
-def componentOn(cd) { on(endpointOf(cd)) }
-def componentOff(cd) { off(endpointOf(cd)) }
-def componentSetLevel(cd, level, duration=null) { setLevel(level, duration, endpointOf(cd)) }
-def componentSetSpeed(cd, speed) { setSpeed(speed) }
+def componentOn(cd) { sendZwave(on(endpointOf(cd))) }
+def componentOff(cd) { sendZwave(off(endpointOf(cd))) }
+def componentSetLevel(cd, level, duration=null) { sendZwave(setLevel(level, duration, endpointOf(cd))) }
+def componentSetSpeed(cd, speed) { sendZwave(setSpeed(speed)) }
 def componentRefresh(cd) {
     def ep = endpointOf(cd)
-    def cmds = []
-    cmds += encapCmd(zwave.switchMultilevelV4.switchMultilevelGet(), ep)
-    cmds += encapCmd(zwave.basicV2.basicGet(), ep)
-    return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
+    sendZwave(delayBetween([encapCmd(zwave.switchMultilevelV1.switchMultilevelGet(), ep)].collect{ secureCmd(it) }, shortDelay))
 }
-def componentStartLevelChange(cd, direction) { startLevelChange(direction) }
-def componentStopLevelChange(cd) { stopLevelChange() }
+def componentStartLevelChange(cd, direction) { sendZwave(startLevelChange(direction, null, endpointOf(cd))) }
+def componentStopLevelChange(cd) { sendZwave(stopLevelChange(endpointOf(cd))) }
+
+private void sendZwave(cmds) {
+    if (!cmds) return
+    sendHubCommand(new HubMultiAction(cmds instanceof List ? cmds : [cmds], Protocol.ZWAVE))
+}
 
 private String fanSpeedFromLevel(Integer level) {
     boolean smartMode = device.currentValue("smartFan")=="Enabled"
