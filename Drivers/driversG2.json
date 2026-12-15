@@ -5,7 +5,7 @@
    "version": "20.4.30",
    "dateReleased": "2020-04-30",
    "documentationLink": "https://support.inovelli.com/portal/en/kb/inovelli",
-   "releaseNotes": "VZM30-SN: Fixing energy reporting configuration to use Long.parseLong() instead of Integer.parseInt() to prevent overflow errors., VZM35-SN: Fix logging of Unknown Attribute when trace logging is turned on., VZM32-SN: Fix logging of Reporting Area when no logging is turned on.",
+   "releaseNotes": "VZW35-SN: P22 switch type is Single-pole or Multi-way with Aux Switch. P23 Quick Start Time is 0-10 seconds.",
    "drivers" : [
    	{
    		"id" : "405b5e34-073e-4dfa-af65-3b8da1a9fc66",
@@ -179,8 +179,8 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-red-series-vzw35-sn.src/inovelli-fan-red-series-vzw35-sn.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.2",
-		"releaseNotes": "Initial driver. Z-Wave stack from VZW31-SN with VZM35-SN fan parameters and FanControl."
+		"version": "26.12.15",
+		"releaseNotes": "P22 switch type is Single-pole or Multi-way with Aux Switch. P23 Quick Start Time is 0-10 seconds."
 	},
 	{
 		"id" : "b8d4f2e5-7c31-4a9b-8d26-3e9f5c1a82b4",
@@ -221,6 +221,4 @@
 		"oauth": false,
 		"version": "26.10.27",
 	    "releaseNotes": "" 
-	}
-   ]
-}
+	

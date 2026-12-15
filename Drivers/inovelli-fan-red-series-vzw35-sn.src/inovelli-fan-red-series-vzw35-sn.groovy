@@ -1,4 +1,4 @@
-def getDriverDate() { return "2026-12-01" }	// **** DATE OF THE DEVICE DRIVER
+def getDriverDate() { return "2026-12-15" }	// **** DATE OF THE DEVICE DRIVER
 //  ^^^^^^^^^^  UPDATE THIS DATE IF YOU MAKE ANY CHANGES  ^^^^^^^^^^
 /**
 * Inovelli VZW35-SN Red Series Z-Wave Fan Switch
@@ -19,6 +19,7 @@ def getDriverDate() { return "2026-12-01" }	// **** DATE OF THE DEVICE DRIVER
 * for the specific language governing permissions and limitations under the License.
 *
 * 2026-12-01(EM) Initial VZW35-SN driver. Z-Wave stack from VZW31-SN, fan capabilities and parameters from VZM35-SN (Smart Fan Mode, setSpeed, multi-speed switch mode, LED bar levels).
+* 2026-12-15(EM) P22 is Single-pole or Multi-way with Aux Switch. P23 Quick Start Time is 0-10 seconds.
 **/
 
 import groovy.json.JsonSlurper
@@ -339,8 +340,8 @@ def calculateParameter(paramNum) {
 		case 133:   //Group 7 / Fan Preset #3
 			value = Math.min(Math.max(value.toInteger(),0),99)
             break
-        case 23:    //Quick Start Time (0-60, 1/60 sec)
-			value = Math.min(Math.max(value.toInteger(),0),60)
+        case 23:    //Quick Start Time (0-10 seconds)
+			value = Math.min(Math.max(value.toInteger(),0),10)
             break
         case 24:    //Quick Start Level (1-99)
 			value = Math.min(Math.max(value.toInteger(),1),99)
@@ -803,9 +804,10 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
                                 infoMsg += " " + (valueInt==0?"(No Aux)":(valueInt==1?"(Dumb 3-way)":(valueInt==2?"(Smart Aux)":(valueInt==3?"(No Aux Full Wave)":"(unknown type)"))))
 								state.auxType =  (valueInt==0? "No Aux": (valueInt==1? "Dumb 3-way": (valueInt==2? "Smart Aux": (valueInt==3? "No Aux Full Wave":  "unknown type $valueInt"))))
                                 break
-                            case "VZM35":    //Fan Switch
-                                infoMsg += " " + (valueInt==0?"(No Aux)":"(Smart Aux)")
-                                state.auxType =   valueInt==0? "No Aux":  "Smart Aux"
+                            case "VZM35":    //Blue Fan Switch
+                            case "VZW35":    //Red Fan Switch
+                                infoMsg += " " + (valueInt==0?"(Single-pole)":"(Multi-way with Aux Switch)")
+                                state.auxType =   valueInt==0? "Single-pole":  "Multi-way with Aux Switch"
                                 break
                             default:
                                 infoMsg = infoDev + indianRed(infoTxt + " unknown model $state.model")
@@ -813,8 +815,8 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
                                 break
                         }
                         break
-                    case 23:    //Quick Start Time (0-60 in 1/60 sec, firmware-driven)
-                        infoMsg += " (Quick Start Time " + (valueInt==0?red("disabled"):"${valueInt}/60 s") + ")"
+                    case 23:    //Quick Start Time (0-10 seconds)
+                        infoMsg += " (Quick Start Time " + (valueInt==0?red("disabled"):"${valueInt}s") + ")"
                         break
                     case 24:    //Quick Start Level
                         infoMsg += " (Quick Start Level ${valueInt}%)"
@@ -1948,8 +1950,8 @@ def processAssociations(){
         ],
     parameter022 : [
         name: "Aux Switch Type",
-        description: "Set the Aux switch type (Smart Bulb Mode does not work in Dumb 3-Way Switch mode)",
-        range: ["0":"No Aux (default)", "1":"Dumb 3-Way Switch", "2":"Smart Aux Switch", "3":"No Aux Full Wave (On/Off only)"],
+        description: "Set the switch type",
+        range: ["0":"Single-pole (default)", "1":"Multi-way with Aux Switch"],
         default: 0,
         size: 1,
         type: "enum"
@@ -1957,8 +1959,8 @@ def processAssociations(){
     parameter023 : [
         number: 23,
         name: "Quick Start Time",
-        description: "Duration of initial increased power output when light turns on. 0=Disabled. Unit: 1/60 seconds (e.g. 60 = 1 second).",
-        range: "0..60",
+        description: "Duration (in seconds) of initial increased power output when the fan turns on. 0=Disabled. Max 10.",
+        range: "0..10",
         default: 0,
         size: 1,
         type: "number",
@@ -2677,6 +2679,4 @@ String darkGray(s)  { return '<font color = "DarkGray">' + s + '</font>'}
 String gray(s)      { return '<font color = "Gray">' + s + '</font>'}
 String dimGray(s)   { return '<font color = "DimGray">' + s + '</font>'}
 String slateGray(s) { return '<font color = "SlateGray">' + s + '</font>'}
-String black(s)     { return '<font color = "Black">' + s + '</font>'}
-
-//*****************************************************************************
+String black(s)     { return '<font color = "Black">' 
