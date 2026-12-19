@@ -2679,4 +2679,8 @@ String darkGray(s)  { return '<font color = "DarkGray">' + s + '</font>'}
 String gray(s)      { return '<font color = "Gray">' + s + '</font>'}
 String dimGray(s)   { return '<font color = "DimGray">' + s + '</font>'}
 String slateGray(s) { return '<font color = "SlateGray">' + s + '</font>'}
-String black(s)     { return '<font color = "Black">' 
+String black(s)     { return '<font color = "Black">' + s + '</font>'}
+
+//**********************************************************************************
+//****** End of HTML enhancement functions.
+//**********************************************************************************
