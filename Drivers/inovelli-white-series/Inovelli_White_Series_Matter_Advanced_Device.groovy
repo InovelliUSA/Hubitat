@@ -38,6 +38,7 @@ metadata {
         input(name:"logEnable", type:"bool", title:"<b>Enable debug logging</b>", defaultValue:false)
         input(name:"txtEnable", type:"bool", title:"<b>Enable descriptionText logging</b>", defaultValue:false)
         renderModeSelectPreferences()
+        renderHoldTimePreference()
     }
     
     fingerprint endpointId:"01", inClusters:"0003,0004,0006,0008,001D,0040,0041,0050,122FFC31", outClusters:"", model:"VTM30-SN", manufacturer:"Inovelli", controllerType:"MAT"
@@ -136,6 +137,9 @@ void parse(String nodeReportRawDescriptionString) {
             default:
                 List<Map>  hubEvents
                 if (decodedNodeReportMap.containsKey("attrInt")){
+                    if (decodedNodeReportMap.clusterInt == 0x0406 && decodedNodeReportMap.attrInt == 0x0003) {
+                        syncHoldTimePreference(decodedNodeReportMap.decodedValue)
+                    }
                     hubEvents = getHubitatEventsFromAttributeReport(decodedNodeReportMap)
                     if (hubEvents.is(null)) {  return }
                     sendEventsToEndpointByParse(events:hubEvents, ep:(decodedNodeReportMap.endpointInt))
@@ -164,6 +168,7 @@ void updated(){
         if (txtEnable) log.info "${device.displayName}: Setting preference ${getModeSelectLabel(ep)} to value ${getModeSelectOptions(ep)?.get("${updatedMode}")}"
         changeToMode(ep:ep, mode:updatedMode)
     }
+    applyHoldTimePreference()
 }
 
 // Up, Down, and Config are Matter endpoints 3, 4, and 5. Tap count is carried by a separate button number because Hubitat has no triple, quad, or 5x event.
@@ -200,6 +205,10 @@ void configure(){
     sendButtonCount()
     // Mode Select moved to its own endpoints on current firmware. Read that cluster explicitly so preferences can be filled.
     refreshMatter(ep:0xFFFF, clusterInt:0x0050, attrInt:0xFFFFFFFF)
+    if (getDataValue("model") == "VTM32-SN") {
+        refreshMatter(ep:8, clusterInt:0x0406, attrInt:0x0003) // HoldTime
+        refreshMatter(ep:8, clusterInt:0x0406, attrInt:0x0004) // HoldTimeLimits
+    }
 }
 
 void componentInitialize(com.hubitat.app.DeviceWrapper cd) { refreshMatter(ep:getEndpointIdInt(cd)) }
@@ -1129,6 +1138,7 @@ void renderModeSelectPreferences() {
     List<Integer> discovered = (1..modeSelectEndpointMax).findAll { getModeSelectOptions(it) }
     List<Integer> endpoints = discovered ?: expectedModeSelectEndpoints()
     endpoints.each { ep ->
+        if (isReplacedHoldTimeMode(ep)) return
         Map options = getModeSelectOptions(ep)
         if (options) {
             input(name: "ModeSelect_${ep}", type: "enum", options: options, title: getModeSelectLabel(ep))
@@ -1136,6 +1146,59 @@ void renderModeSelectPreferences() {
             input(name: "ModeSelect_${ep}", type: "enum", options: ["pending": "Run Initialize, then refresh this page"], title: "<b>${fallbackModeSelectTitle(ep)}</b>")
         }
     }
+}
+
+// VTM32 hold time is the Occupancy Sensing HoldTime attribute on the presence endpoint, not a Mode Select.
+@Field static Integer holdTimeEndpoint = 8
+@Field static Integer holdTimeCluster = 0x0406
+@Field static Integer holdTimeAttribute = 0x0003
+@Field static Integer holdTimeLimitsAttribute = 0x0004
+
+boolean isReplacedHoldTimeMode(Integer ep) {
+    if (device?.getDataValue("model") != "VTM32-SN") return false
+    def description = getStoredAttributeData(endpointInt:ep, clusterInt:0x0050, attrInt:0x0000)
+    return description?.toString()?.equalsIgnoreCase("Hold Time")
+}
+
+Map holdTimeLimits() {
+    def limits = getStoredAttributeData(endpointInt:holdTimeEndpoint, clusterInt:holdTimeCluster, attrInt:holdTimeLimitsAttribute)
+    Integer minimum = holdTimeLimitField(limits, 0) ?: 1
+    Integer maximum = holdTimeLimitField(limits, 1) ?: 7200
+    if (maximum < minimum) maximum = minimum
+    return [min: minimum, max: maximum]
+}
+
+Integer holdTimeLimitField(def limits, Integer field) {
+    if (!(limits instanceof Map)) return null
+    def raw = limits.containsKey(field) ? limits[field] : limits["${field}"]
+    return (raw instanceof Number) ? (raw as Integer) : null
+}
+
+void renderHoldTimePreference() {
+    if (device?.getDataValue("model") != "VTM32-SN") return
+    Map limits = holdTimeLimits()
+    input(name: "holdTime", type: "number", title: "<b>Hold Time</b>", description: "Seconds the presence sensor stays occupied after the last detection. Range ${limits.min}-${limits.max}.", range: "${limits.min}..${limits.max}")
+}
+
+void syncHoldTimePreference(def decodedValue) {
+    if (getDataValue("model") != "VTM32-SN") return
+    if (!(decodedValue instanceof Number)) return
+    device.updateSetting("holdTime", [value: (decodedValue as Integer).toString(), type: "number"])
+}
+
+void applyHoldTimePreference() {
+    if (getDataValue("model") != "VTM32-SN") return
+    if (settings.holdTime == null || settings.holdTime == "") return
+    Map limits = holdTimeLimits()
+    Integer seconds = Math.max(limits.min, Math.min(limits.max, settings.holdTime as Integer))
+    def current = getStoredAttributeData(endpointInt:holdTimeEndpoint, clusterInt:holdTimeCluster, attrInt:holdTimeAttribute)
+    if (current instanceof Number && (current as Integer) == seconds) return
+    String hex = HexUtils.integerToHexString(seconds, 2)
+    List<Map<String, String>> attrWriteRequests = []
+    attrWriteRequests.add(matter.attributeWriteRequest(holdTimeEndpoint, holdTimeCluster, holdTimeAttribute, DataType.UINT16, hex))
+    if (txtEnable) log.info "${device.displayName}: Setting Hold Time to ${seconds} seconds"
+    sendHubCommand(new hubitat.device.HubAction(matter.writeAttributes(attrWriteRequests), hubitat.device.Protocol.MATTER))
+    refreshMatter(ep:holdTimeEndpoint, clusterInt:holdTimeCluster, attrInt:holdTimeAttribute)
 }
 
 Integer getModeSelectCurrentMode(Integer ep){ // library marker matterTools.modeSelectClusterMethods0x0050, line 40
