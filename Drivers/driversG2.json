@@ -2,10 +2,10 @@
    "packageName": "Inovelli Drivers (Gen 2)",
    "minimumHEVersion": "2.1.9",
    "author": "Eric Maycock",
-   "version": "20.4.30",
-   "dateReleased": "2020-04-30",
+   "version": "26.12.27",
+   "dateReleased": "2026-12-27",
    "documentationLink": "https://support.inovelli.com/portal/en/kb/inovelli",
-   "releaseNotes": "VZW35-SN: P22 switch type is Single-pole or Multi-way with Aux Switch. P23 Quick Start Time is 0-10 seconds.",
+   "releaseNotes": "VZW35-SN and VZW36: parameters updated from the zwave-js configs. Firmware-specific items are noted in the parameter descriptions.",
    "drivers" : [
    	{
    		"id" : "405b5e34-073e-4dfa-af65-3b8da1a9fc66",
@@ -179,8 +179,8 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-red-series-vzw35-sn.src/inovelli-fan-red-series-vzw35-sn.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.15",
-		"releaseNotes": "P22 switch type is Single-pole or Multi-way with Aux Switch. P23 Quick Start Time is 0-10 seconds."
+		"version": "26.12.27",
+		"releaseNotes": "Parameters updated from the zwave-js VZW35-SN config. Firmware v1.0.1 items are noted in the descriptions."
 	},
 	{
 		"id" : "b8d4f2e5-7c31-4a9b-8d26-3e9f5c1a82b4",
@@ -189,8 +189,8 @@
 		"location": "https://raw.githubusercontent.com/InovelliUSA/Hubitat/master/Drivers/inovelli-fan-light-canopy-module-red-series-vzw36.src/VZW36_Zwave_Canopy_Main.groovy",
 		"required": false,
 		"oauth": false,
-		"version": "26.12.2",
-		"releaseNotes": "Initial canopy driver. Install the light and fan child drivers as well."
+		"version": "26.12.27",
+		"releaseNotes": "Parameters updated from the zwave-js VZW36 config. Firmware v1.0.1 and v1.0.2 items are noted in the descriptions."
 	},
 	{
 		"id" : "c9e5a3f6-8d42-4b0c-9e37-4f0a6d2b93c5",

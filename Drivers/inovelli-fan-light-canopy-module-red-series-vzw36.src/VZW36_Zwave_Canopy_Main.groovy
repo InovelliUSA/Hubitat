@@ -1,4 +1,4 @@
-def getDriverDate() { return "2026-12-01" }	// **** DATE OF THE DEVICE DRIVER
+def getDriverDate() { return "2026-12-27" }	// **** DATE OF THE DEVICE DRIVER
 //  ^^^^^^^^^^  UPDATE THIS DATE IF YOU MAKE ANY CHANGES  ^^^^^^^^^^
 /**
 * Inovelli VZW36 Red Series Z-Wave Fan + Light Canopy
@@ -60,7 +60,7 @@ metadata {
 		attribute "overHeat", "String"			//Overheat Indicator				(read-only P33)
 		attribute "powerSource", "String"		//Neutral/non-Neutral				(read-only P21)
 		attribute "remoteProtection", "String"	//Enabled or Disabled				(read-only P257)
-        //attribute "smartBulb", "String"		//Smart Bulb mode enabled or disabled
+        attribute "smartBulb", "String"		//Smart Bulb mode enabled or disabled
         attribute "smartFan", "String"			//Smart Fan mode enabled or disabled
         attribute "switchMode", "String"		//Dimmer or On/Off only
 
@@ -189,8 +189,8 @@ metadata {
 							break 
                         case 22:    //Aux Type
                         case 52:    //Smart Bulb Mode
-                        case 158:   //Switch Mode Zwave
-                        case 258:   //Switch Mode Zigbee
+                        case 158:   //Light Output Mode
+                        case 248:   //Fan Output Mode
 							//these are important parameters so display in red to draw attention
                             input "parameter${i}", "enum",
                                 title: "${i}. " + indianRed(bold(configParams["parameter${i.toString().padLeft(3,"0")}"].name)),
@@ -261,17 +261,16 @@ metadata {
     }
 }
 
-def validConfigParams() {	//fan parameter set from VZM35-SN, mapped onto the Z-Wave parameter numbers used by VZW31-SN
-	return [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,22,23,24,50,52,53,54,55,56,95,96,97,98,100,120,121,123,124,125,129,130,131,132,133,134,165,156,157,158,159,160,162,163]
+def validConfigParams() {	//VZW36 parameters from the zwave-js config, including both firmware layouts
+	return [1,3,5,7,9,10,12,14,15,21,23,24,25,32,33,34,35,52,95,97,109,110,112,114,115,134,152,158,160,201,202,203,204,205,206,209,210,212,214,215,223,240,248,252]
 }
 
-def userSettableParams() {   //controls which options are available depending on whether the device is a ceiling fan or an exhaust fan
-    if (state.parameter158value == 1) return [158,22,52,                  10,11,12,      15,17,      50,            95,96,97,98,100,    121,123,124,125,129,130,131,132,133,134,165,156,157,159,160,162,163]  //exhaust fan (on/off)
-    else                              return [158,22,52,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,23,24,50,53,54,55,56,95,96,97,98,100,120,121,123,124,125,129,130,131,132,133,134,165,156,157,    160,162,163]  //ceiling fan (multi-speed)
+def userSettableParams() {
+    return [1,3,5,7,9,10,12,14,15,23,24,25,34,35,52,95,97,109,110,112,114,115,134,152,158,160,204,205,206,209,210,212,214,215,223,240,248,252]
 }
 
 def readOnlyParams() {
-	return [21,32,33,51,257]
+	return [21,32,33,201,202,203]
 }
 
 private getCommandClassVersions() {
@@ -340,30 +339,38 @@ def calculateParameter(paramNum) {
     // Use toDouble() not toFloat(): Float has ~7 digits precision so large values get rounded
     def value = Math.round((settings?."parameter${paramNum}"!=null?settings?."parameter${paramNum}":getDefaultValue(paramNum))?.toDouble())?.toInteger()
     switch (paramNum){
-        case 9:     //Min Level
-			value = Math.min(Math.max(value.toInteger(),1),54)
-            break
-        case 10:    //Max Level
-			value = Math.min(Math.max(value.toInteger(),55),99)
-            break
-        case 13:    //Default Level (local)
-        case 14:    //Default Level (remote)
-		case 55:	//Double-Tap UP Level
-		case 56:	//Double-Tap DOWN Level
-		case 131:   //Group 7 / Fan Preset #1
-		case 132:   //Group 7 / Fan Preset #2
-		case 133:   //Group 7 / Fan Preset #3
-			value = Math.min(Math.max(value.toInteger(),0),99)
-            break
-        case 23:    //Quick Start Time (0-60, 1/60 sec)
-			value = Math.min(Math.max(value.toInteger(),0),60)
-            break
-        case 24:    //Quick Start Level (1-99)
+        case 9:     //Light Minimum Level
+        case 10:    //Light Maximum Level
+        case 109:   //Fan Minimum Level
+        case 110:   //Fan Maximum Level
+        case 209:   //Fan Minimum Level (v1.0.2)
+        case 210:   //Fan Maximum Level (v1.0.2)
 			value = Math.min(Math.max(value.toInteger(),1),99)
             break
-        case 18:    //Active Power Reports (percent change)
-        case 97:    //LED Bar Intensity(when On)
-        case 98:    //LED Bar Intensity(when Off)
+        case 14:    //Default Light Level
+        case 114:   //Default Fan Level
+        case 214:   //Default Fan Level (v1.0.2)
+			value = Math.min(Math.max(value.toInteger(),0),99)
+            break
+        case 15:    //Light Level After Power Restored
+        case 115:   //Fan Level After Power Restored
+        case 215:   //Fan Level After Power Restored (v1.0.2)
+			value = Math.min(Math.max(value.toInteger(),0),100)
+            break
+        case 23:    //Light Quick Start Time (v1.0.2), 1/60 sec
+        case 34:    //Light Quick Start Time, 1/60 sec
+			value = Math.min(Math.max(value.toInteger(),0),60)
+            break
+        case 24:    //Light Quick Start Level (v1.0.2)
+        case 35:    //Light Quick Start Level
+			value = Math.min(Math.max(value.toInteger(),1),99)
+            break
+        case 134:   //Fan Quick Start Time
+        case 223:   //Fan Quick Start Time (v1.0.2)
+			value = Math.min(Math.max(value.toInteger(),0),10)
+            break
+        case 97:    //Default LED Intensity (v1.0.2)
+        case 205:   //Default LED Intensity
 			value = Math.min(Math.max(value.toInteger(),0),100)
             break
         case 95:    //custom hue for LED Bar (when On)
@@ -436,7 +443,7 @@ def convertPercentToByte(int value=0) {                  //convert a 0-100 range
 def cycleSpeed() {    // fan endpoint 2
     def fan = getChildDevice("${device.deviceNetworkId}-ep002")
     def cmds = []
-    if (parameter158=="1" || parameter258=="1") {
+    if (parameter248=="1") {    //exhaust fan (v1.0.2)
         cmds = (fan?.currentValue("switch")=="off") ? on(2) : off(2)
     } else {
         def currentLevel = fan?.currentValue("level")==null?0:fan.currentValue("level").toInteger()
@@ -836,6 +843,7 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
                         infoMsg += " (Active Energy Report " + (valueInt==0?red(" disabled"):" ${valueInt/100}kWh change") + ")"
                         break
                     case 21:    //Power Source
+                    case 201:
                         infoMsg += (valueInt==0?red(" (Non-Neutral)"):limeGreen(" (Neutral)"))
 						sendEvent(name:"powerSource", value:valueInt==0?"Non-Neutral":"Neutral")
                         break
@@ -875,12 +883,14 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
 						infoMsg += " (non-Neutral AUX low gear)"
 						break
                     case 32:    //Internal Temperature (read only)
+                    case 202:
 						valueFloat = (location.temperatureScale == "F") ? ((valueInt * 1.8) + 32) : valueInt
                         valueStr = (location.temperatureScale == "F") ? "${valueFloat}°F" : "${valueFloat}°C"
                         infoMsg += " (Internal Temp: " + hue(valueInt,"${valueStr}") + ")"
                         sendEvent(name:"internalTemp", value:valueFloat, unit: location.temperatureScale)
                         break
                     case 33:    //Overheat (read only)
+                    case 203:
                         infoMsg += " (Overheat: " + (valueInt==0?limeGreen("False"):valueInt==1?red("TRUE"):"undefined") + ")"
                         sendEvent(name:"overHeat",value:valueInt==0?"False":valueInt==1?"TRUE":"undefined")
                         break
@@ -891,7 +901,12 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
                         infoMsg += " (Bindings)"
                         sendEvent(name:"numberOfBindings", value:valueInt)
                         break
-                    case 52:    //Smart Fan Mode
+                    case 52:    //Smart Bulb Mode
+                        infoMsg += " (Smart Bulb " + (valueInt==0?red("disabled)"):limeGreen("enabled)"))
+                        sendEvent(name:"smartBulb", value:valueInt==0?"Disabled":"Enabled")
+                        break
+                    case 152:   //Smart Fan Mode, used before v1.0.2
+                    case 252:   //Smart Fan Mode (v1.0.2)
                         infoMsg += " (SFM " + (valueInt==0?red("disabled)"):limeGreen("enabled)"))
                         sendEvent(name:"smartFan", value:valueInt==0?"Disabled":"Enabled")
                         break
@@ -997,10 +1012,12 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
 					case 257:
                         infoMsg += " (Remote Control " + (valueInt==0?limeGreen("enabled"):red("disabled")) + ")"
                         break
-                    case 158:    //Switch Mode
-					case 258:
-                        infoMsg += " " + (valueInt==0?"(Multi-Speed mode)":"(On/Off mode)")
-                        sendEvent(name:"switchMode", value:valueInt==0?"Multi-Speed":"On/Off")
+                    case 158:    //Light Output Mode (v1.0.2)
+                        infoMsg += " " + (valueInt==0?"(On/Off)":valueInt==1?"(Leading edge dimming)":valueInt==2?"(Trailing edge dimming)":"(unknown)")
+                        sendEvent(name:"switchMode", value:valueInt==0?"On/Off":valueInt==1?"Leading edge":"Trailing edge")
+						break
+                    case 248:    //Fan Output Mode (v1.0.2)
+                        infoMsg += " " + (valueInt==0?"(Ceiling fan)":"(Exhaust fan)")
 						break
                     case 159:    //On-Off LED
 					case 259:
@@ -1026,7 +1043,9 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
                         infoMsg += " (Dumb Detection Level ${valueInt})"
                         break
                     default:
-						infoMsg += " [0x${valueInt<=0xFF?valueHex.substring(6):valueInt<=0xFFFF?valueHex.substring(4):valueHex}] " + orangeRed(bold("Undefined Parameter $attrInt"))
+                        def pinfo = configParams["parameter${attrInt.toString().padLeft(3,"0")}"]
+                        if (pinfo) infoMsg += " (${pinfo.name}: ${valueInt})"
+						else infoMsg += " [0x${valueInt<=0xFF?valueHex.substring(6):valueInt<=0xFFFF?valueHex.substring(4):valueHex}] " + orangeRed(bold("Undefined Parameter $attrInt"))
                         break
                 }
                 if (infoEnable) log.info infoMsg + ((traceEnable||debugEnable)?" [P:$attrInt V:$valueInt D:${getDefaultValue(attrInt)}]":"")
@@ -1065,7 +1084,7 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
 				//Update UI setting with value received from device
 				if ((valueInt==getDefaultValue(attrInt))	//IF   value is the default
 				&& (!readOnlyParams().contains(attrInt))	//AND  not a read-only param
-				&& (![22,52,158,258].contains(attrInt))) {	//AND  not a key parameter
+				&& (![52,158,248,252].contains(attrInt))) {	//AND  not a key parameter
 					clearSetting(attrInt)					//THEN clear the setting (so only changed settings are displayed)
 				} else {									//ELSE update local setting
 					device.updateSetting("parameter${attrInt}",[value:"${valueInt}",type:configParams["parameter${attrInt.toString().padLeft(3,"0")}"]?.type?.toString()])
@@ -1165,14 +1184,14 @@ def refresh(option) {
     state.lastCommandSent =                        "refresh(${option})"
     state.lastCommandTime = nowFormatted()
     state.driverDate = getDriverDate()
-	state.model = "VZW31-SN"
+	state.model = "VZW36"
     if (infoEnable||traceEnable||debugEnable) log.info "${device.displayName} Driver Date $state.driverDate"
     def cmds = []
 	cmds += zwave.versionV1.versionGet()
 	validConfigParams().each { i ->	//loop through valid parameters (z-wave returns p1 value if we ask for unsupported param)
 		switch (option) {
 			case "":									//option is blank or null 
-				if (([22,52,158,258].contains(i))		//refresh primary settings
+				if (([52,158,248,252].contains(i))		//refresh primary settings
 				|| (readOnlyParams().contains(i))		//refresh read-only params
 				|| (settings."parameter${i}"!=null)) {	//refresh user settings
 					cmds += getParameter(i)
@@ -1346,6 +1365,8 @@ def getTemperature() {
     def cmds = []
     cmds += getParameter(32)
     cmds += getParameter(33)
+    cmds += getParameter(202)
+    cmds += getParameter(203)
     return delayBetween(cmds.collect{ secureCmd(it) }, shortDelay)
 }
 
@@ -1441,7 +1462,6 @@ def updated(option) { // called when "Save Preferences" is requested
 		//int i = it.value.number.toInteger()
 		newValue = calculateParameter(i).toInteger()
 		defaultValue=getDefaultValue(i).toInteger()
-		if ([9,10,13,14,15,55,56].contains(i)) defaultValue=convertPercentToByte(defaultValue) //convert percent values back to byte values
 		if ((i==95 && parameter95custom!=null)||(i==96 && parameter96custom!=null)) {                                         //IF   a custom hue value is set
 			if ((Math.round(settings?."parameter${i}custom"?.toInteger()/360*255)==settings?."parameter${i}"?.toInteger())) { //AND  custom setting is same as normal setting
 				device.removeSetting("parameter${i}custom")                                                                   //THEN clear custom hue and use normal color 
@@ -1465,7 +1485,7 @@ def updated(option) { // called when "Save Preferences" is requested
 			case "All":
 			case "Default":
 				if (option=="Default") newValue = defaultValue	//if user selected "Default" then set the new value to the default value
-				if (((i!=158)&&(i!=258))					//IF   we are not changing Switch Mode
+				if (((i!=158)&&(i!=248))					//IF   we are not changing light or fan output mode
 				&& (!readOnlyParams().contains(i))) {		//AND  this is not a read-only parameter
 					cmds += setParameter(i, newValue, null)				//THEN Set the new value
 					nothingChanged = false
@@ -1873,820 +1893,358 @@ def processAssociations(){
 
 @Field static Map configParams = [
     parameter001 : [
-        name: "Ramp Speed - Up (Remote)",
-        description: "Sets the rate that the fan ramps up when controlled from the hub. A setting of 'instant' turns the fan immediately on.<br>Default=2.5s",
+        name: "Light Dimming Speed - Up",
+        description: "Sets the rate that the light dims up. 0=instant. Default=2.5s",
         range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s (default)","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m"],
         default: 25,
         size: 1,
         type: "enum"
         ],
-    parameter002 : [
-        name: "Ramp Speed - Up (Local)",
-        description: "Sets the rate that the fan ramps up when controlled at the switch. A setting of 'instant' turns the fan immediately on.<br>Default=Sync with parameter1",
-        range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s", "160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 1"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
     parameter003 : [
-        name: "Ramp Rate - Off to On (Remote)",
-        description: "Sets the rate that the light turns on when controlled from the hub. A setting of 'instant' turns the fan immediately on.<br>Default=Sync with parameter1",
+        name: "Light Ramp Rate - Off to On",
+        description: "Sets the rate that the light turns on. 255=sync with parameter 1.",
         range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 1"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter004 : [
-        name: "Ramp Rate - Off to On (Local)",
-        description: "Sets the rate that the light turns on when controlled at the switch. A setting of 'instant' turns the fan immediately on.<br>Default=Sync with parameter3",
-        range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 3"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter005 : [
-        name: "Ramp Speed - Down (Remote)",
-        description: "Sets the rate that the fan ramps down when controlled from the hub. A setting of 'instant' turns the fan immediately off.<br>Default=Sync with parameter1",
+        name: "Light Dimming Speed - Down",
+        description: "Sets the rate that the light dims down. 255=sync with parameter 1.",
         range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 1"],
         default: 255,
         size: 1,
         type: "enum"
         ],
-    parameter006 : [
-        name: "Ramp Speed - Down (Local)",
-        description: "Sets the rate that the fan ramps down when controlled at the switch. A setting of 'instant' turns the fan immediately off.<br>Default=Sync with parameter2",
-        range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 2"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
     parameter007 : [
-        name: "Ramp Rate - On to Off (Remote)",
-        description: "Sets the rate that the light turns off when controlled from the hub. A setting of 'instant' turns the fan immediately off.<br>Default=Sync with parameter3",
-        range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 3"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter008 : [
-        name: "Ramp Rate - On to Off (Local)",
-        description: "Sets the rate that the light turns off when controlled at the switch. A setting of 'instant' turns the fan immediately off.<br>Default=Sync with parameter4",
-        range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 5"],
+        name: "Light Ramp Rate - On to Off",
+        description: "Sets the rate that the light turns off. 255=sync with parameter 1.",
+        range: ["0":"instant","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms","10":"1.0s","11":"1.1s","12":"1.2s","13":"1.3s","14":"1.4s","15":"1.5s","16":"1.6s","17":"1.7s","18":"1.8s","19":"1.9s","20":"2.0s","21":"2.1s","22":"2.2s","23":"2.3s","24":"2.4s","25":"2.5s","26":"2.6s","27":"2.7s","28":"2.8s","29":"2.9s","30":"3.0s","31":"3.1s","32":"3.2s","33":"3.3s","34":"3.4s","35":"3.5s","36":"3.6s","37":"3.7s","38":"3.8s","39":"3.9s","40":"4.0s","41":"4.1s","42":"4.2s","43":"4.3s","44":"4.4s","45":"4.5s","46":"4.6s","47":"4.7s","48":"4.8s","49":"4.9s","50":"5.0s","51":"5.1s","52":"5.2s","53":"5.3s","54":"5.4s","55":"5.5s","56":"5.6s","57":"5.7s","58":"5.8s","59":"5.9s","60":"6.0s","61":"6.1s","62":"6.2s","63":"6.3s","64":"6.4s","65":"6.5s","66":"6.6s","67":"6.7s","68":"6.8s","69":"6.9s","70":"7.0s","71":"7.1s","72":"7.2s","73":"7.3s","74":"7.4s","75":"7.5s","76":"7.6s","77":"7.7s","78":"7.8s","79":"7.9s","80":"8.0s","81":"8.1s","82":"8.2s","83":"8.3s","84":"8.4s","85":"8.5s","86":"8.6s","87":"8.7s","88":"8.8s","89":"8.9s","90":"9.0s","91":"9.1s","92":"9.2s","93":"9.3s","94":"9.4s","95":"9.5s","96":"9.6s","97":"9.7s","98":"9.8s","99":"9.9s","100":"10.0s","101":"1s","102":"2s","103":"3s","104":"4s","105":"5s","106":"6s","107":"7s","108":"8s","109":"9s","110":"10s","111":"11s","112":"12s","113":"13s","114":"14s","115":"15s","116":"16s","117":"17s","118":"18s","119":"19s","120":"20s","121":"21s","122":"22s","123":"23s","124":"24s","125":"25s","126":"26s","127":"27s","128":"28s","129":"29s","130":"30s","131":"31s","132":"32s","133":"33s","134":"34s","135":"35","136":"36s","137":"37s","138":"38s","139":"39s","140":"40s","141":"41s","142":"42s","143":"43s","144":"44s","145":"45s","146":"46s","147":"47s","148":"48s","149":"49s","150":"50s","151":"51s","152":"52s","153":"53s","154":"54s","155":"55s","156":"56s","157":"57s","158":"58s","159":"59s","160":"60s","161":"1m","162":"2m","163":"3m","164":"4m","165":"5m","166":"6m","167":"7m","168":"8m","169":"9m","170":"10m","171":"11m","172":"12m","173":"13m","174":"14m","175":"15m","176":"16m","177":"17m","178":"18m","179":"19m","180":"20m","181":"21m","182":"22m","183":"23m","184":"24m","185":"25m","186":"26m","187":"27m","188":"28m","189":"29m","190":"30m","191":"31m","192":"32m","193":"33m","194":"34m","195":"35m","196":"36m","197":"37m","198":"38m","199":"39m","200":"40m","201":"41m","202":"42m","203":"43m","204":"44m","205":"45m","206":"46m","207":"47m","208":"48m","209":"49m","210":"50m","211":"51m","212":"52m","213":"53m","214":"54m","215":"55m","216":"56m","217":"57m","218":"58m","219":"59m","220":"60m","221":"61m","222":"62m","223":"63m","224":"64m","225":"65m","226":"66m","227":"67m","228":"68m","229":"69m","230":"70m","231":"71m","232":"72m","233":"73m","234":"74m","235":"75m","236":"76m","237":"77m","238":"78m","239":"79m","240":"80m","241":"81m","242":"82m","243":"83m","244":"84m","245":"85m","246":"86m","247":"87m","248":"88m","249":"89m","250":"90m","251":"91m","252":"92m","253":"93m","254":"94m","255":"sync with parameter 1"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter009 : [
-        name: "Minimum Level",
-        description: "The minimum level that the light can be dimmed. Useful when the user has a light that does not turn on or flickers at a lower level.",
-        range: "1..54",
+        name: "Light Minimum Level",
+        description: "The minimum level that the light can be dimmed.",
+        range: "1..99",
         default: 1,
         size: 1,
         type: "number"
         ],
     parameter010 : [
-        name: "Maximum Level",
-        description: "The maximum level that the light can be dimmed. Useful when the user wants to limit the maximum brighness.",
-        range: "55..99",
+        name: "Light Maximum Level",
+        description: "The maximum level that the light can be dimmed.",
+        range: "1..99",
         default: 99,
         size: 1,
         type: "number"
         ],
-    parameter011 : [
-        name: "Invert Switch",
-        description: "Inverts the orientation of the switch. Useful when the switch is installed upside down. Essentially up becomes down and down becomes up.",
-        range: ["0":"No (default)", "1":"Yes"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
     parameter012 : [
-        name: "Auto Off Timer",
-        description: "Automatically turns the switch off after this many seconds. When the switch is turned on a timer is started. When the timer expires the switch turns off.<br>0=Auto Off Disabled.",
+        name: "Light Auto Off Timer",
+        description: "Automatically turns the light off after this many seconds. 0=Disabled.",
         range: "0..32767",
         default: 0,
         size: 2,
         type: "number"
         ],
-    parameter013 : [
-        name: "Default Level (Local)",
-        description: "Default level for the dimmer when turned on at the switch.<br>1-99=Set Level<br>0=Use previous level.",
-        range: "0..99",
-        default: 0,
-        size: 1,
-        type: "number"
-        ],
     parameter014 : [
-        name: "Default Level (Remote)",
-        description: "Default level for the dimmer when turned on from the hub.<br>1-99=Set Level<br>0=Use previous level.",
+        name: "Default Light Level",
+        description: "Default light level when turned on. 1-99=Set Level. 0=Use previous level.",
         range: "0..99",
         default: 0,
         size: 1,
         type: "number"
         ],
     parameter015 : [
-        name: "Level After Power Restored",
-        description: "Level the dimmer will return to when power is restored after power failure (if Switch is in On/Off Mode any level 1-99 will convert to 99).<br>0=Off<br>1-99=Set Level<br>100=Use previous level.",
+        name: "Light Level After Power Restored",
+        description: "Light level when power is restored. 0=Off. 1-99=Set Level. 100=Use previous level.",
         range: "0..100",
         default: 100,
         size: 1,
         type: "number"
         ],
-    parameter017 : [
-        name: "Load Level Indicator Timeout",
-        description: "Shows the level that the load is at for x number of seconds after the load is adjusted and then returns to the Default LED state.",
-        range: ["0":"Do not display Load Level","1":"1 Second","2":"2 Seconds","3":"3 Seconds","4":"4 Seconds","5":"5 Seconds","6":"6 Seconds","7":"7 Seconds","8":"8 Seconds","9":"9 Seconds","10":"10 Seconds","11":"Display Load Level with no timeout (default)"],
-        default: 11,
-        size: 1,
-        type: "enum"
-        ],
-    parameter018 : [
-        name: "Active Power Reports",
-        description: "Percent power level change that will result in a new power report being sent.<br>0 = Disabled",
-        range: "0..100",
-        default: 10,
-        size: 1,
-        type: "number"
-        ],
-    parameter019 : [
-        name: "Periodic Power & Energy Reports",
-        description: "Time period between consecutive power & energy reports being sent (in seconds). The timer is reset after each report is sent.",
-        range: "0..32767",
-        default: 3600,
-        size: 2,
-        type: "number"
-        ],
-    parameter020 : [
-        name: "Active Energy Reports",
-        description: "Energy level change that will result in a new energy report being sent.<br>0 = Disabled<br>1-32767 = 0.01kWh-327.67kWh.",
-        range: "0..32767",
-        default: 10,
-        size: 2,
-        type: "number"
-        ],
     parameter021 : [
-        name: "Power Source (read only)",
-        description: "Neutral or Non-Neutral wiring is automatically sensed.",
-        range: [0:"Non Neutral", 1:"Neutral"],
+        name: "Power Type",
+        description: "(v1.0.2) Neutral or Non-Neutral. Read only. Before v1.0.2 this is parameter 201.",
+        range: ["0":"Non-Neutral", "1":"Neutral"],
         default: 1,
         size: 1,
         type: "enum"
         ],
-    parameter022 : [
-        name: "Aux Switch Type",
-        description: "Set the Aux switch type (Smart Bulb Mode does not work in Dumb 3-Way Switch mode)",
-        range: ["0":"No Aux (default)", "1":"Dumb 3-Way Switch", "2":"Smart Aux Switch", "3":"No Aux Full Wave (On/Off only)"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
     parameter023 : [
-        number: 23,
-        name: "Quick Start Time",
-        description: "Duration of initial increased power output when light turns on. 0=Disabled. Unit: 1/60 seconds (e.g. 60 = 1 second).",
+        name: "Light Quick Start Time",
+        description: "(v1.0.2) Duration of initial increased power output when the light turns on. Unit: 1/60 seconds. 0=Disabled. Before v1.0.2 this is parameter 34.",
         range: "0..60",
         default: 0,
         size: 1,
-        type: "number",
-        value: null
+        type: "number"
         ],
     parameter024 : [
-        number: 24,
-        name: "Quick Start Level",
-        description: "Level of initial increased power output when light turns on.",
+        name: "Light Quick Start Level",
+        description: "(v1.0.2) Level of initial increased power output when the light turns on. Before v1.0.2 this is parameter 35.",
         range: "1..99",
         default: 99,
         size: 1,
-        type: "number",
-        value: null
+        type: "number"
         ],
     parameter025 : [
-        name: "Higher Output in non-Neutral",
-        description: "Ability to increase level in non-neutral mode but may cause problems with high level ficker or aux switch detection. Adjust max level (P10) if you have problems with this enabled.",
+        name: "Increase Output Power (Non-Neutral)",
+        description: "Increase output power when in non-neutral mode. May cause problems with high level flicker. Adjust maximum level if you are having problems.",
         range: ["0":"Disabled (default)","1":"Enabled"],
-        default:0,
+        default: 0,
         size: 1,
         type: "enum"
-        ],
-    parameter026 : [
-        name: "Dimming Method",
-        description: "Select Leading Edge or Trailing Edge dimming method",
-        range: ["0":"Leading (default)","1":"Trailing"],
-        default:0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter030 : [
-        name: "non-Neutral AUX medium gear learn value (read only)",
-        description: "In the case of non-neutral, to make the AUX switch better compatible.",
-        range: "0..255",
-        default: 90,
-        size: 1,
-        type: "number"
-        ],
-    parameter031 : [
-        name: "non-Neutral AUX low gear learn value (read only)",
-        description: "In the case of non-neutral, to make the AUX switch better compatible.",
-        range: "0..255",
-        default: 110,
-        size: 1,
-        type: "number"
         ],
     parameter032 : [
-        name: "Internal Temperature (read only)",
-        description: "Internal temperature in Celsius",
+        name: "Internal Temperature",
+        description: "(v1.0.2) Temperature inside of the switch, in Celsius. Read only. Before v1.0.2 this is parameter 202.",
         range: "0..100",
         default: 25,
         size: 1,
         type: "number"
         ],
     parameter033 : [
-        name: "Overheat indicator (read only)",
-        description: "Indicates if switch is in overheat protection mode",
-        range: "0..1",
+        name: "Overheat Detected",
+        description: "(v1.0.2) Indicates if the module is in overheat protection. Read only. Before v1.0.2 this is parameter 203.",
+        range: ["0":"False", "1":"True"],
+        default: 0,
+        size: 1,
+        type: "enum"
+        ],
+    parameter034 : [
+        name: "Light Quick Start Time",
+        description: "Duration of initial increased power output when the light turns on. Unit: 1/60 seconds. 0=Disabled. Used before v1.0.2. Firmware v1.0.2 uses parameter 23.",
+        range: "0..60",
         default: 0,
         size: 1,
         type: "number"
         ],
-    parameter050 : [
-        name: "Button Press Delay",
-        description: "Adjust the button delay used in scene control. 0=no delay (disables multi-tap scenes), Default=500ms",
-        range: ["0":"0ms","3":"300ms","4":"400ms","5":"500ms (default)","6":"600ms","7":"700ms","8":"800ms","9":"900ms"],
-        default: 5,
-        size: 1,
-        type: "enum"
-        ],
-    parameter051 : [
-        name: "Device Bind Number (read only)",
-        description: "Number of devices currently bound and counts one group as two devices.",
-        range: "0..255",
-        default: 0,
-        size: 1,
-        type: "number"
-        ],
-    parameter052 : [
-        name: "Smart Fan Mode",
-        description: "For use with Smart Fans that need constant power and are controlled via commands rather than power (Does not work in 3-way dumb mode)",
-        range: ["0":"Disabled (default)", "1":"Enabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter053 : [
-        name: "Double-Tap UP to parameter 55",
-        description: "Enable or Disable setting speed to parameter 55 on double-tap UP.",
-        range: ["0":"Disabled (default)", "1":"Enabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter054 : [
-        name: "Double-Tap DOWN to parameter 56",
-        description: "Enable or Disable setting speed to parameter 56 on double-tap DOWN.",
-        range: ["0":"Disabled (default)", "1":"Enabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter055 : [
-        name: "Speed level for Double-Tap UP",
-        description: "Set this level on double-tap UP (if enabled by P53)",
+    parameter035 : [
+        name: "Light Quick Start Level",
+        description: "Level of initial increased power output when the light turns on. Used before v1.0.2. Firmware v1.0.2 uses parameter 24.",
         range: "1..99",
         default: 99,
         size: 1,
         type: "number"
         ],
-    parameter056 : [
-        name: "Speed level for Double-Tap DOWN",
-        description: "Set this level on double-tap DOWN (if enabled by P54)",
-        range: "0..99",
-        default: 1,
-        size: 1,
-        type: "number"
-        ],
-    parameter058 : [
-        name: "Exclusion Behavior",
-        description: "How device behaves during Exclusion",
-        range: ["0":"LED Bar does not pulse", "1":"LED Bar pulses blue (default)", "2":"Device does not enter exclusion mode (requires factory reset to leave network or change this parameter)"],
-        default: 1,
+    parameter052 : [
+        name: "Smart Bulb Mode",
+        description: "For use with smart bulbs that need constant power and are controlled by commands rather than power.",
+        range: ["0":"Disabled (default)", "1":"Enabled"],
+        default: 0,
         size: 1,
         type: "enum"
-        ],
-    parameter059 : [
-        name: "Association Behavior",
-        description: "Choose when the switch sends commands to associated devices",
-        range: ["0":"Never", "1":"Local (default)", "2":"Z-Wave", "3":"Both"],
-        default: 1,
-        size: 1,
-        type: "enum"
-        ],
-    parameter060 : [
-        name: "LED1 Color (when On)",
-        description: "Set the color of LED1 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter061 : [
-        name: "LED1 Color (when Off)",
-        description: "Set the color of LED1 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter062 : [
-        name: "LED1 Intensity (when On)",
-        description: "Set the intensity of LED1 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter063 : [
-        name: "LED1 Intensity (when Off)",
-        description: "Set the intensity of LED1 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter064 : [
-        number: 64,
-        name: "LED #1 Notification",
-        description: "4-byte encoded LED #1 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter065 : [
-        name: "LED2 Color (when On)",
-        description: "Set the color of LED2 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter066 : [
-        name: "LED2 Color (when Off)",
-        description: "Set the color of LED2 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter067 : [
-        name: "LED2 Intensity (when On)",
-        description: "Set the intensity of LED2 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter068 : [
-        name: "LED2 Intensity (when Off)",
-        description: "Set the intensity of LED2 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter069 : [
-        number: 69,
-        name: "LED #2 Notification",
-        description: "4-byte encoded LED #2 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter070 : [
-        name: "LED3 Color (when On)",
-        description: "Set the color of LED3 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter071 : [
-        name: "LED3 Color (when Off)",
-        description: "Set the color of LED3 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter072 : [
-        name: "LED3 Intensity (when On)",
-        description: "Set the intensity of LED3 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter073 : [
-        name: "LED3 Intensity (when Off)",
-        description: "Set the intensity of LED3 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter074 : [
-        number: 74,
-        name: "LED #3 Notification",
-        description: "4-byte encoded LED #3 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter075 : [
-        name: "LED4 Color (when On)",
-        description: "Set the color of LED4 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter076 : [
-        name: "LED4 Color (when Off)",
-        description: "Set the color of LED4 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter077 : [
-        name: "LED4 Intensity (when On)",
-        description: "Set the intensity of LED4 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter078 : [
-        name: "LED4 Intensity (when Off)",
-        description: "Set the intensity of LED4 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter079 : [
-        number: 79,
-        name: "LED #4 Notification",
-        description: "4-byte encoded LED #4 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter080 : [
-        name: "LED5 Color (when On)",
-        description: "Set the color of LED5 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter081 : [
-        name: "LED5 Color (when Off)",
-        description: "Set the color of LED5 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter082 : [
-        name: "LED5 Intensity (when On)",
-        description: "Set the intensity of LED5 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter083 : [
-        name: "LED5 Intensity (when Off)",
-        description: "Set the intensity of LED5 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter084 : [
-        number: 84,
-        name: "LED #5 Notification",
-        description: "4-byte encoded LED #5 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter085 : [
-        name: "LED6 Color (when On)",
-        description: "Set the color of LED6 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter086 : [
-        name: "LED6 Color (when Off)",
-        description: "Set the color of LED6 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter087 : [
-        name: "LED6 Intensity (when On)",
-        description: "Set the intensity of LED6 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter088 : [
-        name: "LED6 Intensity (when Off)",
-        description: "Set the intensity of LED6 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter089 : [
-        number: 89,
-        name: "LED #6 Notification",
-        description: "4-byte encoded LED #6 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter090 : [
-        name: "LED7 Color (when On)",
-        description: "Set the color of LED7 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter091 : [
-        name: "LED7 Color (when Off)",
-        description: "Set the color of LED7 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 255,
-        size: 1,
-        type: "enum"
-        ],
-    parameter092 : [
-        name: "LED7 Intensity (when On)",
-        description: "Set the intensity of LED7 when the load is on.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter093 : [
-        name: "LED7 Intensity (when Off)",
-        description: "Set the intensity of LED7 when the load is off.",
-        range: "0..101",
-        default: 101,
-        size: 1,
-        type: "number"
-        ],
-    parameter094 : [
-        number: 94,
-        name: "LED #7 Notification",
-        description: "4-byte encoded LED #7 Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
         ],
     parameter095 : [
-        name: "LED Bar Color (when On)",
-        description: "Set the color of the LED Bar when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 170,
-        size: 1,
-        type: "enum"
-        ],
-    parameter096 : [
-        name: "LED Bar Color (when Off)",
-        description: "Set the color of the LED Bar when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
-        default: 170,
+        name: "Default LED Color",
+        description: "(v1.0.2) Default LED color. Scaled hue value. White is 0 and red is 1. Before v1.0.2 this is parameter 204.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        default: 255,
         size: 1,
         type: "enum"
         ],
     parameter097 : [
-        name: "LED Bar Intensity (when On)",
-        description: "Set the intensity of the LED Bar when the load is on.",
+        name: "Default LED Intensity",
+        description: "(v1.0.2) Default LED intensity, 0-100. Before v1.0.2 this is parameter 205.",
         range: "0..100",
-        default: 33,
-        size: 1,
-        type: "number"
-        ],
-    parameter098 : [
-        name: "LED Bar Intensity (when Off)",
-        description: "Set the intensity of the LED Bar when the load is off.",
-        range: "0..100",
-        default: 3,
-        size: 1,
-        type: "number"
-        ],
-    parameter099 : [
-        name: "All LED Notification",
-        description: "4-byte encoded All LED Notification (duration, level, color, effect). Enter decimal value, no commas.",
-        range: "0..4294967295",
-        default: 0xFF000000,
-        size: 4,
-        type: "text",
-        value: null
-        ],
-    parameter100 : [
-        name: "LED Bar Scaling",
-        description: "Method used for scaling.  This allows you to match the scaling when two different generations are in the same gang box",
-        range: ["0":"Gen3 method (VZM-style)","1":"Gen2 method (LZW-style)"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter120 : [
-        name: "Single Tap Behavior",
-        description: "Behavior of single tapping the on or off button. Old behavior turns the switch on or off. Single Tap cycles through the levels set by P131-133 (Firmware 2.16+). Tap Down Always Off will cycle through the levels when pressing up, but will always turn off when tapping down. (Firmware 2.16+)",
-        range: ["0":"Old Behavior (default)","1":"Single Tap Cycle","2":"Tap Down Always Off"],
-        default: 0,
-        size: 8,
-        type: "enum"
-        ],
-    parameter121 : [
-        name: "Advanced Timer Mode",
-        description: "Tap Up 1x = Switch turns on<br>Tap Up 2x = 5 min.<br>Tap Up 3x = 10 min.<br>Tap Up 4x = 15 min.<br>Tap Up 5x = 30 min.<br>(Firmware 2.17+)",
-        range: ["0":"Disabled (default)","1":"Enabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter123 : [
-        name: "Aux Switch Unique Scenes",
-        description: "Have unique scene numbers for scenes activated with the aux switch",
-        range: ["0":"Disabled (default)","1":"Enabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter124 : [
-        name: "Aux Detection Level",
-        description: "(Firmware 2.03+) Aux detection level (P124). Range: 0-4, default: 1. If you are having issues with the aux function, start setting from 0 and continue until the aux function operates normally.",
-        range: "0..4",
         default: 1,
         size: 1,
         type: "number"
         ],
-    parameter125 : [
-        name: "Binding Off-to-On Sync Level",
-        description: "Send Move_To_Level using Default Level with Off/On to bound devices",
-        range: ["0":"Disabled (default)","1":"Enabled"],
+    parameter109 : [
+        name: "Fan Minimum Level",
+        description: "(v1.0.1) Range is 1-99. Before v1.0.1 the range was 1-3. Used before v1.0.2. Firmware v1.0.2 uses parameter 209.",
+        range: "1..99",
+        default: 1,
+        size: 1,
+        type: "number"
+        ],
+    parameter110 : [
+        name: "Fan Maximum Level",
+        description: "(v1.0.1) Range is 1-99. Before v1.0.1 the range was 1-3. Used before v1.0.2. Firmware v1.0.2 uses parameter 210.",
+        range: "1..99",
+        default: 99,
+        size: 1,
+        type: "number"
+        ],
+    parameter112 : [
+        name: "Fan Auto Off Timer",
+        description: "Automatically turns the fan off after this many seconds. 0=Disabled. Used before v1.0.2. Firmware v1.0.2 uses parameter 212.",
+        range: "0..32767",
+        default: 0,
+        size: 2,
+        type: "number"
+        ],
+    parameter114 : [
+        name: "Default Fan Level",
+        description: "Default fan level when turned on. 1-99=Set Level. 0=Use previous level. Used before v1.0.2. Firmware v1.0.2 uses parameter 214.",
+        range: "0..99",
         default: 0,
         size: 1,
-        type: "enum"
-        ],
-    parameter129 : [
-        name: "Breeze and Wind Down Mode",
-        description: "4-byte encoded Breeze and Wind Down Mode. For now use the "+
-					'''<a href="https://inovelli-my.sharepoint.com/:x:/p/ericm/ETQi0QfqAD5BotKTW0QyDqEB-XozdRJTkghBEkB_l9YT8Q" target="_blank">'''+
-					"Breeze Mode Calculator</a> to determine value",
-        range: "0..4294967295",
-        default: 0,
-        size: 32,
         type: "number"
         ],
-    parameter130 : [
-        name: "Fan Control Mode",
-        description: "Which mode to use when binding EP3 to a fan module (Firmware 2.17+)",
-        range: ["0":"Disabled (default)","1":"Multi Tap", "2":"Cycle"],
-        default: 0,
-        size: 8,
-        type: "enum"
-        ],
-    parameter131 : [
-        name: "Low Level For Fan Control Mode",
-        description: "Level to send to device bound to EP3 when set to low (Firmware 2.17+)",
-        range: "0..100",
-        default: 33,
-        size: 8,
-        type: "number"
-        ],
-    parameter132 : [
-        name: "Medium Level For Fan Control Mode",
-        description: "Level to send to device bound to EP3 when set to medium (Firmware 2.17+)",
-        range: "0..100",
-        default: 66,
-        size: 8,
-        type: "number"
-        ],
-    parameter133 : [
-        name: "High Level For Fan Control Mode",
-        description: "Level to send to device bound to EP3 when set to high (Firmware 2.17+)",
+    parameter115 : [
+        name: "Fan Level After Power Restored",
+        description: "Fan level when power is restored. 0=Off. 1-99=Set Level. 100=Use previous level. Used before v1.0.2. Firmware v1.0.2 uses parameter 215.",
         range: "0..100",
         default: 100,
-        size: 8,
+        size: 1,
         type: "number"
         ],
     parameter134 : [
-        name: "LED Color For Fan Control Mode",
-        description: "LED color used to display fan control mode (Firmware 2.17+)",
-        range: "0..255",
-        default: 212,
-        size: 8,
-        type: "number"
-        ],
-    parameter165 : [
-        name: "Dumb Detection Level",
-        description: "(Firmware 2.03+) Dumb detection level (P165). Range: 0-4, default: 0. If the dumb switch function is not working correctly, start at 0 and increase until it operates normally.",
-        range: "0..4",
+        name: "Fan Quick Start Time",
+        description: "Duration of initial increased power output when the fan turns on, in seconds. 0=Disabled. Max 10. Used before v1.0.2. Firmware v1.0.2 uses parameter 223.",
+        range: "0..10",
         default: 0,
         size: 1,
         type: "number"
         ],
-    parameter156 : [
-        name: "Local Control",
-        description: "Ability to control switch from the wall.",
-        range: ["0":"Local control enabled (default)", "1":"Local control disabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ] ,
-    parameter157 : [
-        name: "Remote Control",
-        description: "Ability to control switch from the hub.",
-        range: ["0":"Remote control enabled (default)", "1":"Remote control disabled"],
+    parameter152 : [
+        name: "Smart Fan Mode",
+        description: "For use with smart fans that need constant power. Used before v1.0.2. Firmware v1.0.2 uses parameter 252.",
+        range: ["0":"Disabled (default)", "1":"Enabled"],
         default: 0,
         size: 1,
         type: "enum"
         ],
     parameter158 : [
-        name: "Switch Mode",
-        description: "Ceiling Fan (Multi-Speed) or Exhaust Fan (On/Off). Ceiling Fan mode with a neutral wire has 3 speeds. With no neutral wire there are only 2 speeds.",
-        range: ["0":"Ceiling Fan (Multi-Speed)", "1":"Exhaust Fan (On/Off) (default)"],
+        name: "Light Output Mode",
+        description: "(v1.0.2) Selects On/Off, leading-edge dimming, or trailing-edge dimming.",
+        range: ["0":"On/Off", "1":"Leading edge dimming (default)", "2":"Trailing edge dimming"],
         default: 1,
-        size: 1,
-        type: "enum"
-        ],
-    parameter159 : [
-        name: "LED Bar in On/Off Switch Mode",
-        description: "When the device is in On/Off mode, use full LED bar or just one LED",
-        range: ["0":"Full bar (default)", "1":"One LED"],
-        default: 0,
         size: 1,
         type: "enum"
         ],
     parameter160 : [
-        name: "Firmware Update-In-Progess Bar",
-        description: "Display firmware update progress on LED Bar",
-        range: ["1":"Enabled (default)", "0":"Disabled"],
+        name: "Firmware Progress LED",
+        description: "(v1.0.2) Display firmware update progress on the LED. Before v1.0.2 this is parameter 206.",
+        range: ["0":"Disabled", "1":"Enabled (default)"],
         default: 1,
         size: 1,
         type: "enum"
         ],
-    parameter161 : [
-        name: "Relay Click",
-        description: "Audible Click in On/Off mode",
-        range: ["0":"Enabled (default)", "1":"Disabled"],
-        default: 0,
+    parameter201 : [
+        name: "Power Type",
+        description: "Neutral or Non-Neutral. Read only. Used before v1.0.2. Firmware v1.0.2 uses parameter 21.",
+        range: ["0":"Non-Neutral", "1":"Neutral"],
+        default: 1,
         size: 1,
         type: "enum"
         ],
-    parameter162 : [
-        name: "Double-Tap config to clear notification",
-        description: "Double-Tap the Config button to clear notifications",
-        range: ["0":"Enabled (default)", "1":"Disabled"],
-        default: 0,
-        size: 1,
-        type: "enum"
-        ],
-    parameter163 : [
-        name: "LED bar display levels",
-        description: "Levels of the LED bar in Smart Fan Mode<br>0=full range",
-        range: "0..9",
-        default: 3,
+    parameter202 : [
+        name: "Internal Temperature",
+        description: "Temperature inside of the switch, in Celsius. Read only. Used before v1.0.2. Firmware v1.0.2 uses parameter 32.",
+        range: "0..100",
+        default: 25,
         size: 1,
         type: "number"
+        ],
+    parameter203 : [
+        name: "Overheat Detected",
+        description: "Indicates if the module is in overheat protection. Read only. Used before v1.0.2. Firmware v1.0.2 uses parameter 33.",
+        range: ["0":"False", "1":"True"],
+        default: 0,
+        size: 1,
+        type: "enum"
+        ],
+    parameter204 : [
+        name: "Default LED Color",
+        description: "Default LED color. Scaled hue value. White is 0 and red is 1. Used before v1.0.2. Firmware v1.0.2 uses parameter 95.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        default: 255,
+        size: 1,
+        type: "enum"
+        ],
+    parameter205 : [
+        name: "Default LED Intensity",
+        description: "Default LED intensity, 0-100. Used before v1.0.2. Firmware v1.0.2 uses parameter 97.",
+        range: "0..100",
+        default: 1,
+        size: 1,
+        type: "number"
+        ],
+    parameter206 : [
+        name: "Firmware Progress LED",
+        description: "Display firmware update progress on the LED. Used before v1.0.2. Firmware v1.0.2 uses parameter 160.",
+        range: ["0":"Disabled", "1":"Enabled (default)"],
+        default: 1,
+        size: 1,
+        type: "enum"
+        ],
+    parameter209 : [
+        name: "Fan Minimum Level",
+        description: "(v1.0.2) Minimum fan level.",
+        range: "1..99",
+        default: 1,
+        size: 1,
+        type: "number"
+        ],
+    parameter210 : [
+        name: "Fan Maximum Level",
+        description: "(v1.0.2) Maximum fan level.",
+        range: "1..99",
+        default: 99,
+        size: 1,
+        type: "number"
+        ],
+    parameter212 : [
+        name: "Fan Auto Off Timer",
+        description: "(v1.0.2) Automatically turns the fan off after this many seconds. 0=Disabled.",
+        range: "0..32767",
+        default: 0,
+        size: 2,
+        type: "number"
+        ],
+    parameter214 : [
+        name: "Default Fan Level",
+        description: "(v1.0.2) Default fan level when turned on. 1-99=Set Level. 0=Use previous level.",
+        range: "0..99",
+        default: 0,
+        size: 1,
+        type: "number"
+        ],
+    parameter215 : [
+        name: "Fan Level After Power Restored",
+        description: "(v1.0.2) Fan level when power is restored. 0=Off. 1-99=Set Level. 100=Use previous level.",
+        range: "0..100",
+        default: 100,
+        size: 1,
+        type: "number"
+        ],
+    parameter223 : [
+        name: "Fan Quick Start Time",
+        description: "(v1.0.2) Duration of initial increased power output when the fan turns on, in seconds. 0=Disabled. Max 10.",
+        range: "0..10",
+        default: 0,
+        size: 1,
+        type: "number"
+        ],
+    parameter240 : [
+        name: "Factory Reset",
+        description: "(v1.0.2) Perform a factory reset. This removes the module from the network and restores defaults.",
+        range: ["0":"Default", "120935937":"Perform a factory reset"],
+        default: 0,
+        size: 4,
+        type: "enum"
+        ],
+    parameter248 : [
+        name: "Fan Output Mode",
+        description: "(v1.0.2) Selects three-speed ceiling fan or On/Off exhaust fan operation.",
+        range: ["0":"Ceiling fan (default)", "1":"Exhaust fan"],
+        default: 0,
+        size: 1,
+        type: "enum"
+        ],
+    parameter252 : [
+        name: "Smart Fan Mode",
+        description: "(v1.0.2) For use with smart fans that need constant power.",
+        range: ["0":"Disabled (default)", "1":"Enabled"],
+        default: 0,
+        size: 1,
+        type: "enum"
         ]
 ]
-
 //Functions to enhance text appearance
 String bold(s)      { return "<b>$s</b>" }
 String italic(s)    { return "<i>$s</i>" }
@@ -2766,3 +2324,7 @@ String slateGray(s) { return '<font color = "SlateGray">' + s + '</font>'}
 String black(s)     { return '<font color = "Black">' + s + '</font>'}
 
 //*****************************************************************************
+
+//**********************************************************************************
+//****** End of HTML enhancement functions.
+//**********************************************************************************

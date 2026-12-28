@@ -1,4 +1,4 @@
-def getDriverDate() { return "2026-12-15" }	// **** DATE OF THE DEVICE DRIVER
+def getDriverDate() { return "2026-12-27" }	// **** DATE OF THE DEVICE DRIVER
 //  ^^^^^^^^^^  UPDATE THIS DATE IF YOU MAKE ANY CHANGES  ^^^^^^^^^^
 /**
 * Inovelli VZW35-SN Red Series Z-Wave Fan Switch
@@ -261,17 +261,16 @@ metadata {
     }
 }
 
-def validConfigParams() {	//fan parameter set from VZM35-SN, mapped onto the Z-Wave parameter numbers used by VZW31-SN
-	return [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,22,23,24,50,52,53,54,55,56,95,96,97,98,100,120,121,123,124,125,129,130,131,132,133,134,165,156,157,158,159,160,162,163]
+def validConfigParams() {	//VZW35-SN parameters from the zwave-js config
+	return [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,22,23,30,31,32,33,50,52,53,54,55,56,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,120,121,123,129,130,131,132,133,134,158,159,160,162,163,240]
 }
 
-def userSettableParams() {   //controls which options are available depending on whether the device is a ceiling fan or an exhaust fan
-    if (state.parameter158value == 1) return [158,22,52,                  10,11,12,      15,17,      50,            95,96,97,98,100,    121,123,124,125,129,130,131,132,133,134,165,156,157,159,160,162,163]  //exhaust fan (on/off)
-    else                              return [158,22,52,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,23,24,50,53,54,55,56,95,96,97,98,100,120,121,123,124,125,129,130,131,132,133,134,165,156,157,    160,162,163]  //ceiling fan (multi-speed)
+def userSettableParams() {
+    return [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,21,22,23,50,52,53,54,55,56,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,120,121,123,129,130,131,132,133,134,158,159,160,162,163,240]
 }
 
 def readOnlyParams() {
-	return [21,32,33,51,257]
+	return [30,31,32,33]
 }
 
 private getCommandClassVersions() {
@@ -326,10 +325,10 @@ def calculateParameter(paramNum) {
     def value = Math.round((settings?."parameter${paramNum}"!=null?settings?."parameter${paramNum}":getDefaultValue(paramNum))?.toDouble())?.toInteger()
     switch (paramNum){
         case 9:     //Min Level
-			value = Math.min(Math.max(value.toInteger(),1),54)
+			value = Math.min(Math.max(value.toInteger(),1),99)
             break
         case 10:    //Max Level
-			value = Math.min(Math.max(value.toInteger(),55),99)
+			value = Math.min(Math.max(value.toInteger(),1),99)
             break
         case 13:    //Default Level (local)
         case 14:    //Default Level (remote)
@@ -984,6 +983,29 @@ void zwaveEvent(hubitat.zwave.Command cmd) {
 					case 165:    //Dumb detection level (fw 2.03+)
                         infoMsg += " (Dumb Detection Level ${valueInt})"
                         break
+                    case 120:
+                        infoMsg += " (Single-Tap Behavior ${valueInt})"
+                        break
+                    case 121:
+                        infoMsg += " (Advanced Timer Mode " + (valueInt==0?red("disabled"):limeGreen("enabled")) + ")"
+                        break
+                    case 129:
+                        infoMsg += " (Fan Breeze Mode " + (valueInt==0?red("disabled"):"${valueInt}") + ")"
+                        break
+                    case 130:
+                        infoMsg += " (Group 7: " + (valueInt==0?"disabled":valueInt==1?"cycle presets and off":valueInt==2?"toggle associated fan":"unknown") + ")"
+                        break
+                    case 131:
+                    case 132:
+                    case 133:
+                        infoMsg += " (Group 7 level ${valueInt})"
+                        break
+                    case 134:
+                        infoMsg += " (Group 7 LED color ${valueInt})"
+                        break
+                    case 240:
+                        infoMsg += " (Factory Reset ${valueInt})"
+                        break
                     default:
 						infoMsg += " [0x${valueInt<=0xFF?valueHex.substring(6):valueInt<=0xFFFF?valueHex.substring(4):valueHex}] " + orangeRed(bold("Undefined Parameter $attrInt"))
                         break
@@ -1124,7 +1146,7 @@ def refresh(option) {
     state.lastCommandSent =                        "refresh(${option})"
     state.lastCommandTime = nowFormatted()
     state.driverDate = getDriverDate()
-	state.model = "VZW31-SN"
+	state.model = "VZW35-SN"
     if (infoEnable||traceEnable||debugEnable) log.info "${device.displayName} Driver Date $state.driverDate"
     def cmds = []
 	cmds += zwave.versionV1.versionGet()
@@ -1404,7 +1426,6 @@ def updated(option) { // called when "Save Preferences" is requested
 		//int i = it.value.number.toInteger()
 		newValue = calculateParameter(i).toInteger()
 		defaultValue=getDefaultValue(i).toInteger()
-		if ([9,10,13,14,15,55,56].contains(i)) defaultValue=convertPercentToByte(defaultValue) //convert percent values back to byte values
 		if ((i==95 && parameter95custom!=null)||(i==96 && parameter96custom!=null)) {                                         //IF   a custom hue value is set
 			if ((Math.round(settings?."parameter${i}custom"?.toInteger()/360*255)==settings?."parameter${i}"?.toInteger())) { //AND  custom setting is same as normal setting
 				device.removeSetting("parameter${i}custom")                                                                   //THEN clear custom hue and use normal color 
@@ -1854,16 +1875,16 @@ def processAssociations(){
         ],
     parameter009 : [
         name: "Minimum Level",
-        description: "The minimum level that the light can be dimmed. Useful when the user has a light that does not turn on or flickers at a lower level.",
-        range: "1..54",
+        description: "Minimum fan level. Level 0 still turns the fan off in normal speed control mode. (v1.0.1) Range is 1-99. Before v1.0.1 the range was 1-3.",
+        range: "1..99",
         default: 1,
         size: 1,
         type: "number"
         ],
     parameter010 : [
         name: "Maximum Level",
-        description: "The maximum level that the light can be dimmed. Useful when the user wants to limit the maximum brighness.",
-        range: "55..99",
+        description: "Maximum fan level. Level 0 still turns the fan off in normal speed control mode. (v1.0.1) Range is 1-99. Before v1.0.1 the range was 1-3.",
+        range: "1..99",
         default: 99,
         size: 1,
         type: "number"
@@ -1941,18 +1962,18 @@ def processAssociations(){
         type: "number"
         ],
     parameter021 : [
-        name: "Power Source (read only)",
-        description: "Neutral or Non-Neutral wiring is automatically sensed.",
+        name: "Power Type",
+        description: "Neutral or Non-Neutral. (v1.0.1) The setting takes effect immediately and is saved across power cycles. Before v1.0.1 this was read-only.",
         range: [0:"Non Neutral", 1:"Neutral"],
         default: 1,
         size: 1,
         type: "enum"
         ],
     parameter022 : [
-        name: "Aux Switch Type",
+        name: "Switch Type",
         description: "Set the switch type",
-        range: ["0":"Single-pole (default)", "1":"Multi-way with Aux Switch"],
-        default: 0,
+        range: ["0":"Single-pole", "1":"Multi-way with Aux Switch (default)"],
+        default: 1,
         size: 1,
         type: "enum"
         ],
@@ -2025,10 +2046,10 @@ def processAssociations(){
         type: "number"
         ],
     parameter050 : [
-        name: "Button Press Delay",
-        description: "Adjust the button delay used in scene control. 0=no delay (disables multi-tap scenes), Default=500ms",
-        range: ["0":"0ms","3":"300ms","4":"400ms","5":"500ms (default)","6":"600ms","7":"700ms","8":"800ms","9":"900ms"],
-        default: 5,
+        name: "Button Delay Time",
+        description: "Adjust the button delay used in scene control. 0=no delay (Config button still has 500 ms delay). Default=300ms",
+        range: ["0":"No delay (Config button still has 500 ms delay)","3":"300ms (default)","4":"400ms","5":"500ms","6":"600ms","7":"700ms","8":"800ms","9":"900ms"],
+        default: 3,
         size: 1,
         type: "enum"
         ],
@@ -2049,7 +2070,7 @@ def processAssociations(){
         type: "enum"
         ],
     parameter053 : [
-        name: "Double-Tap UP to parameter 55",
+        name: "Double Up Level Enable",
         description: "Enable or Disable setting speed to parameter 55 on double-tap UP.",
         range: ["0":"Disabled (default)", "1":"Enabled"],
         default: 0,
@@ -2057,7 +2078,7 @@ def processAssociations(){
         type: "enum"
         ],
     parameter054 : [
-        name: "Double-Tap DOWN to parameter 56",
+        name: "Double Down Level Enable",
         description: "Enable or Disable setting speed to parameter 56 on double-tap DOWN.",
         range: ["0":"Disabled (default)", "1":"Enabled"],
         default: 0,
@@ -2098,16 +2119,16 @@ def processAssociations(){
         ],
     parameter060 : [
         name: "LED1 Color (when On)",
-        description: "Set the color of LED1 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED1 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter061 : [
         name: "LED1 Color (when Off)",
-        description: "Set the color of LED1 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED1 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2140,16 +2161,16 @@ def processAssociations(){
         ],
     parameter065 : [
         name: "LED2 Color (when On)",
-        description: "Set the color of LED2 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED2 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter066 : [
         name: "LED2 Color (when Off)",
-        description: "Set the color of LED2 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED2 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2182,16 +2203,16 @@ def processAssociations(){
         ],
     parameter070 : [
         name: "LED3 Color (when On)",
-        description: "Set the color of LED3 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED3 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter071 : [
         name: "LED3 Color (when Off)",
-        description: "Set the color of LED3 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED3 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2224,16 +2245,16 @@ def processAssociations(){
         ],
     parameter075 : [
         name: "LED4 Color (when On)",
-        description: "Set the color of LED4 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED4 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter076 : [
         name: "LED4 Color (when Off)",
-        description: "Set the color of LED4 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED4 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2266,16 +2287,16 @@ def processAssociations(){
         ],
     parameter080 : [
         name: "LED5 Color (when On)",
-        description: "Set the color of LED5 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED5 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter081 : [
         name: "LED5 Color (when Off)",
-        description: "Set the color of LED5 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED5 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2308,16 +2329,16 @@ def processAssociations(){
         ],
     parameter085 : [
         name: "LED6 Color (when On)",
-        description: "Set the color of LED6 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED6 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter086 : [
         name: "LED6 Color (when Off)",
-        description: "Set the color of LED6 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED6 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2350,16 +2371,16 @@ def processAssociations(){
         ],
     parameter090 : [
         name: "LED7 Color (when On)",
-        description: "Set the color of LED7 when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED7 when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
         ],
     parameter091 : [
         name: "LED7 Color (when Off)",
-        description: "Set the color of LED7 when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        description: "Scaled hue value. White is 0, red is 1, and 255 follows the default bar color. Before v1.0.1 the named colors used different values. Set the color of LED7 when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue","191":"Violet","212":"Magenta","234":"Pink","255":"Sync with default bar color"],
         default: 255,
         size: 1,
         type: "enum"
@@ -2391,17 +2412,17 @@ def processAssociations(){
         value: null
         ],
     parameter095 : [
-        name: "LED Bar Color (when On)",
-        description: "Set the color of the LED Bar when the load is on.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        name: "Default All LED Strip Color When On",
+        description: "Scaled hue value. White is 0 and red is 1. Set the color of the LED Bar when the load is on.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
         default: 170,
         size: 1,
         type: "enum"
         ],
     parameter096 : [
-        name: "LED Bar Color (when Off)",
-        description: "Set the color of the LED Bar when the load is off.",
-        range: ["0":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
+        name: "Default All LED Strip Color When Off",
+        description: "Scaled hue value. White is 0 and red is 1. Set the color of the LED Bar when the load is off.",
+        range: ["0":"White","1":"Red","14":"Orange","35":"Lemon","64":"Lime","85":"Green","106":"Teal","127":"Cyan","149":"Aqua","170":"Blue (default)","191":"Violet","212":"Magenta","234":"Pink","255":"White"],
         default: 170,
         size: 1,
         type: "enum"
@@ -2440,16 +2461,16 @@ def processAssociations(){
         type: "enum"
         ],
     parameter120 : [
-        name: "Single Tap Behavior",
-        description: "Behavior of single tapping the on or off button. Old behavior turns the switch on or off. Single Tap cycles through the levels set by P131-133 (Firmware 2.16+). Tap Down Always Off will cycle through the levels when pressing up, but will always turn off when tapping down. (Firmware 2.16+)",
-        range: ["0":"Old Behavior (default)","1":"Single Tap Cycle","2":"Tap Down Always Off"],
+        name: "Single-Tap Behavior",
+        description: "What happens when the switch is single-tapped. 0=Up on, down off. 1=cycle off/low/medium/high. 2=up cycles and down turns off.",
+        range: ["0":"Up - On, down - Off (default)","1":"Up - Increment level up, down - Increment level down","2":"Up - Increment level up, down - Off"],
         default: 0,
-        size: 8,
+        size: 1,
         type: "enum"
         ],
     parameter121 : [
         name: "Advanced Timer Mode",
-        description: "Tap Up 1x = Switch turns on<br>Tap Up 2x = 5 min.<br>Tap Up 3x = 10 min.<br>Tap Up 4x = 15 min.<br>Tap Up 5x = 30 min.<br>(Firmware 2.17+)",
+        description: "Control timer with up taps, 1x = on, 2x = 5 min, 3x = 10 min, 4x = 15 min, 5x = 30 min. Overrides P12 and P53.",
         range: ["0":"Disabled (default)","1":"Enabled"],
         default: 0,
         size: 1,
@@ -2480,53 +2501,53 @@ def processAssociations(){
         type: "enum"
         ],
     parameter129 : [
-        name: "Breeze and Wind Down Mode",
+        name: "Fan Breeze Mode",
         description: "4-byte encoded Breeze and Wind Down Mode. For now use the "+
 					'''<a href="https://inovelli-my.sharepoint.com/:x:/p/ericm/ETQi0QfqAD5BotKTW0QyDqEB-XozdRJTkghBEkB_l9YT8Q" target="_blank">'''+
 					"Breeze Mode Calculator</a> to determine value",
         range: "0..4294967295",
         default: 0,
-        size: 32,
+        size: 4,
         type: "number"
         ],
     parameter130 : [
-        name: "Fan Control Mode",
-        description: "Which mode to use when binding EP3 to a fan module (Firmware 2.17+)",
-        range: ["0":"Disabled (default)","1":"Multi Tap", "2":"Cycle"],
+        name: "Group 7: Enable",
+        description: "(v1.0.1) 1 cycles through the presets and Off. Set 2 and tap Config to toggle the associated fan. Before v1.0.1 this was enable/disable.",
+        range: ["0":"Disable (default)","1":"Cycle presets and off", "2":"Toggle associated fan"],
         default: 0,
-        size: 8,
+        size: 1,
         type: "enum"
         ],
     parameter131 : [
-        name: "Low Level For Fan Control Mode",
-        description: "Level to send to device bound to EP3 when set to low (Firmware 2.17+)",
-        range: "0..100",
+        name: "Group 7: Level 1",
+        description: "Low level to use when group 7 cycles levels",
+        range: "1..99",
         default: 33,
-        size: 8,
+        size: 1,
         type: "number"
         ],
     parameter132 : [
-        name: "Medium Level For Fan Control Mode",
-        description: "Level to send to device bound to EP3 when set to medium (Firmware 2.17+)",
-        range: "0..100",
+        name: "Group 7: Level 2",
+        description: "Medium level to use when group 7 cycles levels",
+        range: "1..99",
         default: 66,
-        size: 8,
+        size: 1,
         type: "number"
         ],
     parameter133 : [
-        name: "High Level For Fan Control Mode",
-        description: "Level to send to device bound to EP3 when set to high (Firmware 2.17+)",
-        range: "0..100",
-        default: 100,
-        size: 8,
+        name: "Group 7: Level 3",
+        description: "High level to use when group 7 cycles levels",
+        range: "1..99",
+        default: 99,
+        size: 1,
         type: "number"
         ],
     parameter134 : [
-        name: "LED Color For Fan Control Mode",
-        description: "LED color used to display fan control mode (Firmware 2.17+)",
+        name: "Group 7: LED Color",
+        description: "Color to use for the LED bar while briefly indicating group 7 command transmission. 255=White.",
         range: "0..255",
-        default: 212,
-        size: 8,
+        default: 255,
+        size: 1,
         type: "number"
         ],
     parameter165 : [
@@ -2554,15 +2575,15 @@ def processAssociations(){
         type: "enum"
         ],
     parameter158 : [
-        name: "Switch Mode",
-        description: "Ceiling Fan (Multi-Speed) or Exhaust Fan (On/Off). Ceiling Fan mode with a neutral wire has 3 speeds. With no neutral wire there are only 2 speeds.",
-        range: ["0":"Ceiling Fan (Multi-Speed)", "1":"Exhaust Fan (On/Off) (default)"],
-        default: 1,
+        name: "Dimmer Mode",
+        description: "Dimmer mode or On/Off mode.",
+        range: ["0":"Dimmer mode (default)", "1":"On/Off mode"],
+        default: 0,
         size: 1,
         type: "enum"
         ],
     parameter159 : [
-        name: "LED Bar in On/Off Switch Mode",
+        name: "LED Bar in On/Off Mode",
         description: "When the device is in On/Off mode, use full LED bar or just one LED",
         range: ["0":"Full bar (default)", "1":"One LED"],
         default: 0,
@@ -2594,12 +2615,20 @@ def processAssociations(){
         type: "enum"
         ],
     parameter163 : [
-        name: "LED bar display levels",
-        description: "Levels of the LED bar in Smart Fan Mode<br>0=full range",
-        range: "0..9",
-        default: 3,
+        name: "Fan LED Level Display Mode",
+        description: "Selects how the LED bar shows fan level. 0=matches dimmer switches. 1-9=that many speeds. 10=3 speeds for neutral, 2 speeds for non-neutral.",
+        range: "0..10",
+        default: 10,
         size: 1,
         type: "number"
+        ],
+    parameter240 : [
+        name: "Factory Reset",
+        description: "(v1.0.1) Perform a factory reset. This removes the switch from the network and restores defaults.",
+        range: ["0":"Default", "120935937":"Perform a factory reset"],
+        default: 0,
+        size: 4,
+        type: "enum"
         ]
 ]
 
